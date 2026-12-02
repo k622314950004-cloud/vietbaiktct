@@ -11,6 +11,8 @@ Mỗi quy trình gồm 5 giai đoạn có kiểm soát:
 
 AI planner xếp hạng dạng bài, đề xuất tiêu đề, mức phân tích và chuỗi agent. Hệ thống chỉ bắt đầu tạo nội dung sau khi người dùng duyệt chiến lược.
 
+Giao diện dùng mô hình writing workspace ba vùng: điều hướng và lịch sử bài ở bên trái, brief/editor ở trung tâm, AI trợ lý theo ngữ cảnh cùng thống kê usage ở bên phải. Trên tablet và mobile, các vùng phụ tự thu gọn để ưu tiên nội dung đang viết.
+
 ## Chạy tại máy
 
 ```bash

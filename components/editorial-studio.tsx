@@ -80,6 +80,13 @@ const LENSES = ["Kinh tế", "Thương mại", "Chính trị", "Doanh nghiệp",
 
 const SYNTHESIS_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
 const ORIGINAL_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
+const STAGE_LABELS: Record<WorkflowStage, string> = {
+  brief: "Yêu cầu đầu ra",
+  strategy: "Chiến lược biên tập",
+  outline: "Đề cương bài viết",
+  draft: "Bản thảo",
+  review: "Kiểm định",
+};
 
 function classNames(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -160,6 +167,9 @@ export function EditorialStudio() {
   const activeState = mode === "synthesis" ? synthesisState : originalState;
   const activeResult = mode === "synthesis" ? synthesisResult : originalResult;
   const activeStage = mode === "synthesis" ? synthesisStage : originalStage;
+  const currentTitle = mode === "synthesis"
+    ? synthesisPlan?.selectedTitle || synthesisTitle || "Bài tổng hợp mới"
+    : originalPlan?.selectedTitle || originalTitle || topic || "Bài viết mới";
 
   const activeStep = useMemo(() => {
     const stageIndex: Record<WorkflowStage, number> = {
@@ -359,67 +369,66 @@ export function EditorialStudio() {
 
   return (
     <main className={classNames("app-shell", `mode-${mode}`)}>
-      <div className="top-rule" />
-      <header className="app-header">
-        <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true">
-            <span>EI</span>
-          </div>
-          <div>
-            <p className="brand-kicker">Bản tin Kinh tế Quốc tế</p>
-            <h1>Editorial Intelligence Desk</h1>
-          </div>
-        </div>
+      <AppSidebar
+        mode={mode}
+        setMode={setMode}
+        history={history}
+        onApi={() => setApiModalOpen(true)}
+      />
 
-        <div className="header-actions">
-          <div className="system-status">
-            <span className="status-dot" />
-            <span><strong>Chế độ mô phỏng</strong><small>API chưa kết nối</small></span>
+      <div className="app-main">
+        <header className="app-header">
+          <div className="document-heading">
+            <span className="document-mode-icon" aria-hidden="true">
+              {mode === "synthesis" ? <Languages size={17} /> : <PenLine size={17} />}
+            </span>
+            <div>
+              <p><span>Bản nháp</span><ChevronRight size={12} />{STAGE_LABELS[activeStage]}</p>
+              <h1>{currentTitle}</h1>
+            </div>
           </div>
-          <button className="button button-quiet" type="button" onClick={saveDraft}>
-            <Save size={16} />
-            Lưu nháp
+
+          <div className="header-actions">
+            <div className="system-status">
+              <span className="status-dot" />
+              <span><strong>Mô phỏng</strong><small>API chưa kết nối</small></span>
+            </div>
+            <button className="button button-quiet" type="button" onClick={saveDraft}>
+              <Save size={16} />
+              <span>Lưu nháp</span>
+            </button>
+            <button className="button button-outline" type="button" onClick={() => setApiModalOpen(true)}>
+              <Settings2 size={16} />
+              <span>API</span>
+            </button>
+          </div>
+        </header>
+
+        <section className="mode-selector" aria-label="Chọn quy trình biên tập">
+          <button
+            className={classNames("mode-tab", mode === "synthesis" && "active")}
+            type="button"
+            onClick={() => setMode("synthesis")}
+            aria-pressed={mode === "synthesis"}
+          >
+            <span className="mode-number">01</span>
+            <span className="mode-icon"><Languages size={22} /></span>
+            <span className="mode-copy"><strong>Tổng hợp / biên dịch</strong><small>Nguồn → phân tích → bình luận</small></span>
           </button>
-          <button className="button button-outline" type="button" onClick={() => setApiModalOpen(true)}>
-            <Settings2 size={16} />
-            Cấu hình API
+
+          <button
+            className={classNames("mode-tab", mode === "original" && "active")}
+            type="button"
+            onClick={() => setMode("original")}
+            aria-pressed={mode === "original"}
+          >
+            <span className="mode-number">02</span>
+            <span className="mode-icon"><PenLine size={22} /></span>
+            <span className="mode-copy"><strong>Viết mới hoàn toàn</strong><small>Brief → luận điểm → bản thảo</small></span>
           </button>
-        </div>
-      </header>
+        </section>
 
-      <section className="mode-selector" aria-label="Chọn quy trình biên tập">
-        <button
-          className={classNames("mode-tab", mode === "synthesis" && "active")}
-          type="button"
-          onClick={() => setMode("synthesis")}
-          aria-pressed={mode === "synthesis"}
-        >
-          <span className="mode-number">01</span>
-          <span className="mode-icon"><Languages size={22} /></span>
-          <span className="mode-copy">
-            <strong>Tổng hợp / biên dịch</strong>
-            <small>Chuyển ngữ, đối chiếu nguồn và thêm bình luận</small>
-          </span>
-          <ChevronRight className="mode-arrow" size={20} />
-        </button>
-
-        <button
-          className={classNames("mode-tab", mode === "original" && "active")}
-          type="button"
-          onClick={() => setMode("original")}
-          aria-pressed={mode === "original"}
-        >
-          <span className="mode-number">02</span>
-          <span className="mode-icon"><PenLine size={22} /></span>
-          <span className="mode-copy">
-            <strong>Tự viết mới hoàn toàn</strong>
-            <small>Từ brief biên tập đến đề cương và bản thảo</small>
-          </span>
-          <ChevronRight className="mode-arrow" size={20} />
-        </button>
-      </section>
-
-      <div className="studio-grid">
+        <div className="studio-grid">
         <section className="workspace">
           <WorkspaceIntro mode={mode} />
           <WorkflowSteps
@@ -524,10 +533,11 @@ export function EditorialStudio() {
 
         <TokenSidebar
           mode={mode}
+          stage={activeStage}
           state={activeState}
           usage={usage}
-          history={history}
         />
+        </div>
       </div>
 
       {apiModalOpen && <ApiModal onClose={() => setApiModalOpen(false)} />}
@@ -538,6 +548,75 @@ export function EditorialStudio() {
         </div>
       )}
     </main>
+  );
+}
+
+function AppSidebar({
+  mode,
+  setMode,
+  history,
+  onApi,
+}: {
+  mode: EditorialMode;
+  setMode: (mode: EditorialMode) => void;
+  history: HistoryItem[];
+  onApi: () => void;
+}) {
+  return (
+    <aside className="app-sidebar">
+      <div className="sidebar-brand">
+        <span className="sidebar-logo" aria-hidden="true">EI</span>
+        <div><strong>Editorial AI</strong><small>VCCI workspace</small></div>
+      </div>
+
+      <nav className="workflow-nav" aria-label="Không gian viết bài">
+        <p className="sidebar-label">Quy trình viết</p>
+        <button
+          type="button"
+          className={mode === "synthesis" ? "active" : ""}
+          onClick={() => setMode("synthesis")}
+          aria-pressed={mode === "synthesis"}
+          title="Tổng hợp / biên dịch"
+        >
+          <span><Languages size={18} /></span>
+          <div><strong>Tổng hợp / biên dịch</strong><small>Dựa trên nguồn</small></div>
+          <kbd>01</kbd>
+        </button>
+        <button
+          type="button"
+          className={mode === "original" ? "active" : ""}
+          onClick={() => setMode("original")}
+          aria-pressed={mode === "original"}
+          title="Viết mới hoàn toàn"
+        >
+          <span><PenLine size={18} /></span>
+          <div><strong>Viết mới hoàn toàn</strong><small>Từ editorial brief</small></div>
+          <kbd>02</kbd>
+        </button>
+      </nav>
+
+      <section className="sidebar-library">
+        <div className="sidebar-library-head"><p className="sidebar-label">Gần đây</p><span>{history.length}</span></div>
+        {history.length ? (
+          <ul>
+            {history.slice(0, 4).map((item) => (
+              <li key={item.id}>
+                <span>{item.mode === "synthesis" ? "TH" : "VM"}</span>
+                <div><strong>{item.title}</strong><small>{item.time} · {formatNumber(item.tokens)} token</small></div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="sidebar-empty"><FileText size={17} /><span>Bản thảo sẽ xuất hiện tại đây</span></div>
+        )}
+      </section>
+
+      <button className="sidebar-api" type="button" onClick={onApi}>
+        <span><Settings2 size={17} /></span>
+        <div><strong>Cấu hình API</strong><small>Đang dùng mock provider</small></div>
+        <ChevronRight size={14} />
+      </button>
+    </aside>
   );
 }
 
@@ -1073,74 +1152,90 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
   );
 }
 
-function TokenSidebar({ mode, state, usage, history }: { mode: EditorialMode; state: RunState; usage: SessionUsage; history: HistoryItem[] }) {
+function TokenSidebar({ mode, stage, state, usage }: { mode: EditorialMode; stage: WorkflowStage; state: RunState; usage: SessionUsage }) {
+  const [panel, setPanel] = useState<"assistant" | "usage">("assistant");
   const budget = 1_000_000;
   const progress = Math.min(100, (usage.total / budget) * 100);
-  const progressStyle = { "--progress": `${progress * 3.6}deg` } as CSSProperties;
+  const progressStyle = { "--usage-progress": `${progress}%` } as CSSProperties;
   const agentNames = mode === "synthesis"
     ? ["Source Reader", "Translator", "Policy Analyst", "Editor", "Fact-checker"]
     : ["Researcher", "Angle Strategist", "Writer", "Editor", "Fact-checker"];
   const active = state === "running" || state === "planning";
+  const stageGuidance: Record<WorkflowStage, string> = {
+    brief: mode === "synthesis"
+      ? "Thêm ít nhất một nguồn có nội dung để AI đánh giá độ phủ và đề xuất dạng bài."
+      : "Hoàn thiện chủ đề, luận điểm và độc giả để AI thiết kế chiến lược viết.",
+    strategy: "So sánh dạng bài, tỷ trọng phân tích và chuỗi agent trước khi duyệt chiến lược.",
+    outline: "Kiểm tra thứ tự luận điểm, bằng chứng còn thiếu và duyệt đề cương trước khi viết toàn văn.",
+    draft: "Đọc lại lập luận, nguồn và phần hàm ý Việt Nam; dùng bước kiểm định trước khi xuất.",
+    review: "Xử lý các cảnh báo về dữ kiện, trích dẫn, giọng văn và ranh giới nguồn – bình luận.",
+  };
+  const assistantCopy = state === "planning"
+    ? "Đang đọc brief và xếp hạng chiến lược phù hợp nhất."
+    : state === "running"
+      ? "Các agent đang tạo nội dung theo kế hoạch bạn đã duyệt."
+      : state === "done"
+        ? "Bản làm việc đã sẵn sàng. Hãy kiểm tra luận điểm, nguồn và cảnh báo trước khi xuất."
+        : stageGuidance[stage];
 
   return (
     <aside className="token-sidebar">
       <div className="sidebar-heading">
-        <div><p className="eyebrow">Usage monitor</p><h2>Token & agent</h2></div>
-        <span className="live-indicator"><i /> DEMO</span>
+        <div className="assistant-title"><span><Bot size={18} /></span><div><p>AI workspace</p><h2>Trợ lý biên tập</h2></div></div>
+        <span className="live-indicator"><i /> MOCK</span>
       </div>
 
-      <section className="token-overview">
-        <div className="token-ring" style={progressStyle}>
-          <div><strong>{formatNumber(usage.total)}</strong><span>token phiên này</span></div>
+      <div className="context-tabs" role="tablist" aria-label="Trợ lý và mức sử dụng">
+        <button type="button" role="tab" aria-selected={panel === "assistant"} className={panel === "assistant" ? "active" : ""} onClick={() => setPanel("assistant")}>Trợ lý</button>
+        <button type="button" role="tab" aria-selected={panel === "usage"} className={panel === "usage" ? "active" : ""} onClick={() => setPanel("usage")}>Usage</button>
+      </div>
+
+      {panel === "assistant" ? (
+        <div className="assistant-panel" role="tabpanel">
+          <section className="next-action-card">
+            <span><Sparkles size={16} /></span>
+            <div><small>Việc tiếp theo</small><strong>{assistantCopy}</strong></div>
+          </section>
+
+          <section className="agent-section">
+            <div className="section-label"><span>Hoạt động agent</span><small>{state === "planning" ? "Đang lập kế hoạch" : state === "running" ? "Đang sản xuất" : state === "done" ? "Hoàn tất" : "Sẵn sàng"}</small></div>
+            <ul className="agent-list">
+              {agentNames.map((agent, index) => {
+                const status = state === "done" ? "done" : active && index < (state === "planning" ? 2 : 3) ? "running" : "idle";
+                return (
+                  <li key={agent}>
+                    <span className={classNames("agent-dot", status)}>{status === "done" ? <Check size={10} /> : index + 1}</span>
+                    <div><strong>{agent}</strong><small>{status === "done" ? "Đã hoàn thành" : status === "running" ? "Đang xử lý" : "Sẵn sàng"}</small></div>
+                    {status === "running" && <LoaderCircle className="spin" size={14} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <label className="assistant-composer">
+            <span>Hỏi trợ lý</span>
+            <textarea disabled rows={3} placeholder="Khả dụng sau khi kết nối API…" />
+            <small>Dùng @ để nhắc nguồn hoặc / để chọn tác vụ.</small>
+          </label>
         </div>
-        <div className="budget-copy">
-          <span>Ngân sách mô phỏng</span>
-          <strong>{progress.toFixed(progress > 0 ? 2 : 0)}%</strong>
-          <small>{formatNumber(budget - usage.total)} token còn lại</small>
+      ) : (
+        <div className="usage-panel" role="tabpanel">
+          <section className="usage-summary" style={progressStyle}>
+            <div><span>Token phiên này</span><strong>{formatNumber(usage.total)}</strong><small>estimated</small></div>
+            <div className="usage-progress"><i /></div>
+            <p><span>{progress.toFixed(progress > 0 ? 2 : 0)}% hạn mức</span><span>{formatNumber(budget - usage.total)} còn lại</span></p>
+          </section>
+          <div className="token-metrics">
+            <div><span>Đầu vào</span><strong>{formatNumber(usage.input)}</strong><small>estimated</small></div>
+            <div><span>Đầu ra</span><strong>{formatNumber(usage.output)}</strong><small>estimated</small></div>
+          </div>
+          <div className="api-card">
+            <LockKeyhole size={17} />
+            <div><strong>Không phát sinh chi phí</strong><span>Mock provider chưa gọi API trả phí.</span></div>
+          </div>
         </div>
-      </section>
-
-      <div className="token-metrics">
-        <div><span>Đầu vào</span><strong>{formatNumber(usage.input)}</strong><small>estimated</small></div>
-        <div><span>Đầu ra</span><strong>{formatNumber(usage.output)}</strong><small>estimated</small></div>
-      </div>
-
-      <section className="agent-section">
-        <div className="section-label"><span>Đội agent</span><small>{state === "planning" ? "Đang lập kế hoạch" : state === "running" ? "Đang sản xuất" : state === "done" ? "Hoàn tất" : "Chờ lệnh"}</small></div>
-        <ul className="agent-list">
-          {agentNames.map((agent, index) => {
-            const status = state === "done" ? "done" : active && index < (state === "planning" ? 2 : 3) ? "running" : "idle";
-            return (
-              <li key={agent}>
-                <span className={classNames("agent-dot", status)}>{status === "done" ? <Check size={10} /> : index + 1}</span>
-                <div><strong>{agent}</strong><small>{status === "done" ? "Đã hoàn thành" : status === "running" ? "Đang xử lý" : "Sẵn sàng"}</small></div>
-                {status === "running" && <LoaderCircle className="spin" size={14} />}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="history-section">
-        <div className="section-label"><span>Phiên gần đây</span><small>{history.length}/4</small></div>
-        {history.length === 0 ? (
-          <div className="history-empty"><FileText size={20} /><span>Chưa có lượt tạo nội dung</span></div>
-        ) : (
-          <ul className="history-list">
-            {history.map((item) => (
-              <li key={item.id}>
-                <span className={classNames("history-mode", item.mode)}>{item.mode === "synthesis" ? "TH" : "VM"}</span>
-                <div><strong>{item.title}</strong><small>{item.time} • {formatNumber(item.tokens)} token</small></div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="api-card">
-        <LockKeyhole size={17} />
-        <div><strong>API chưa được cấu hình</strong><span>Hiện dùng dữ liệu mẫu xác định, không phát sinh chi phí.</span></div>
-      </div>
+      )}
     </aside>
   );
 }
