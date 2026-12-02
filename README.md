@@ -5,6 +5,12 @@ Giao diện thử nghiệm cho hệ thống AI agent hỗ trợ viết bài kinh
 1. **Tổng hợp / biên dịch có bình luận** — nhận nhiều nguồn, thiết lập mức độ bám sát và tách riêng bình luận biên tập.
 2. **Tự viết mới hoàn toàn** — đi từ editorial brief, lăng kính phân tích, đề cương đến bản thảo.
 
+Mỗi quy trình gồm 5 giai đoạn có kiểm soát:
+
+`Yêu cầu đầu ra → AI đề xuất chiến lược → Duyệt đề cương → Bản thảo → Kiểm định`
+
+AI planner xếp hạng dạng bài, đề xuất tiêu đề, mức phân tích và chuỗi agent. Hệ thống chỉ bắt đầu tạo nội dung sau khi người dùng duyệt chiến lược.
+
 ## Chạy tại máy
 
 ```bash
@@ -26,7 +32,7 @@ MAX_INPUT_CHARS=100000
 MONTHLY_TOKEN_BUDGET=1000000
 ```
 
-Luồng gọi nằm tại `app/api/generate/route.ts`. Hợp đồng dữ liệu và provider interface nằm trong `lib/ai/`. API key phải chỉ tồn tại phía server, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`.
+Luồng lập chiến lược nằm tại `app/api/plan/route.ts`; luồng tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. Hợp đồng dữ liệu và provider interface nằm trong `lib/ai/`. API key phải chỉ tồn tại phía server, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`.
 
 ## Kiểm tra
 

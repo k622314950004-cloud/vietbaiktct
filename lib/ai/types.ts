@@ -1,5 +1,72 @@
 export type EditorialMode = "synthesis" | "original";
 
+export type WorkflowStage = "brief" | "strategy" | "outline" | "draft" | "review";
+
+export type EditorialFormatId =
+  | "report_digest"
+  | "multi_source_synthesis"
+  | "debate_digest"
+  | "annotated_policy_update"
+  | "policy_analysis"
+  | "issue_explainer"
+  | "scenario_analysis"
+  | "analytical_oped";
+
+export type SourceTreatment =
+  | "full_translation"
+  | "selective_translation"
+  | "evidence_extraction";
+
+export type EditorialFormatOption = {
+  id: EditorialFormatId;
+  name: string;
+  englishName: string;
+  summary: string;
+  bestFor: string;
+  wordRange: [number, number];
+  fit: number;
+  requirements: string[];
+};
+
+export type EditorialPlanStep = {
+  id: string;
+  agent: string;
+  title: string;
+  description: string;
+  deliverable: string;
+  required: boolean;
+  approval: boolean;
+  estimatedTokens: number;
+};
+
+export type EditorialPlan = {
+  id: string;
+  mode: EditorialMode;
+  provider: "mock" | "live";
+  workingTitles: string[];
+  selectedTitle: string;
+  recommendedFormatId: EditorialFormatId;
+  selectedFormatId: EditorialFormatId;
+  alternativeFormatId: EditorialFormatId;
+  formatOptions: EditorialFormatOption[];
+  rationale: string[];
+  missingInputs: string[];
+  sourceTreatment?: SourceTreatment;
+  intensity: number;
+  intensityLabel: string;
+  selectedAspects: string[];
+  availableAspects: string[];
+  editorialPrinciples: string[];
+  steps: EditorialPlanStep[];
+  estimatedTotalTokens: number;
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimated: boolean;
+  };
+};
+
 export type SourceInput = {
   id: string;
   label: string;
@@ -10,15 +77,20 @@ export type SourceInput = {
 export type SynthesisRequest = {
   mode: "synthesis";
   sources: SourceInput[];
+  workingTitle: string;
   audience: string;
   angle: string;
   fidelity: "strict" | "balanced" | "adaptive";
   commentaryRatio: number;
+  commentaryAspects: string[];
+  sourceTreatment: SourceTreatment;
   targetLength: number;
+  approvedPlan?: EditorialPlan;
 };
 
 export type OriginalRequest = {
   mode: "original";
+  workingTitle: string;
   topic: string;
   thesis: string;
   audience: string;
@@ -28,6 +100,7 @@ export type OriginalRequest = {
   lenses: string[];
   evidenceNotes: string;
   targetLength: number;
+  approvedPlan?: EditorialPlan;
 };
 
 export type GenerateRequest = SynthesisRequest | OriginalRequest;
@@ -62,5 +135,6 @@ export type GenerateResponse = {
 };
 
 export interface AiProvider {
+  plan(request: GenerateRequest): Promise<EditorialPlan>;
   generate(request: GenerateRequest): Promise<GenerateResponse>;
 }

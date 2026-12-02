@@ -27,21 +27,24 @@ import {
   Sparkles,
   Target,
   Trash2,
-  WandSparkles,
   X,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import type {
+  EditorialPlan,
   EditorialMode,
   GenerateRequest,
   GenerateResponse,
   OriginalRequest,
   SourceInput,
   SynthesisRequest,
+  SourceTreatment,
+  WorkflowStage,
 } from "@/lib/ai/types";
+import { StrategyRoom } from "@/components/strategy-room";
 
-type RunState = "idle" | "running" | "done" | "error";
+type RunState = "idle" | "planning" | "running" | "done" | "error";
 type OriginalView = "outline" | "draft";
 
 type SessionUsage = {
@@ -75,8 +78,8 @@ const DEFAULT_SOURCES: SourceInput[] = [
 
 const LENSES = ["Kinh tế", "Thương mại", "Chính trị", "Doanh nghiệp", "Việt Nam"];
 
-const SYNTHESIS_STEPS = ["Nguồn", "Biên dịch", "Đối chiếu", "Bình luận"];
-const ORIGINAL_STEPS = ["Brief", "Nghiên cứu", "Dàn ý", "Bản thảo", "Kiểm định"];
+const SYNTHESIS_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
+const ORIGINAL_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
 
 function classNames(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -102,29 +105,51 @@ async function generateDraft(payload: GenerateRequest): Promise<GenerateResponse
   return data;
 }
 
+async function planStrategy(payload: GenerateRequest): Promise<EditorialPlan> {
+  const response = await fetch("/api/plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await response.json()) as EditorialPlan | { error?: string };
+  if (!response.ok || !("formatOptions" in data)) {
+    throw new Error("error" in data && data.error ? data.error : "Không thể đề xuất chiến lược.");
+  }
+  return data;
+}
+
 export function EditorialStudio() {
   const [mode, setMode] = useState<EditorialMode>("synthesis");
   const [sources, setSources] = useState<SourceInput[]>(DEFAULT_SOURCES);
+  const [synthesisTitle, setSynthesisTitle] = useState("");
   const [synthesisAngle, setSynthesisAngle] = useState("Tác động và hàm ý đối với Việt Nam");
   const [fidelity, setFidelity] = useState<SynthesisRequest["fidelity"]>("balanced");
   const [commentaryRatio, setCommentaryRatio] = useState(35);
+  const [commentaryAspects, setCommentaryAspects] = useState<string[]>(["Hàm ý cho Việt Nam & ASEAN", "Thương mại, đầu tư & chuỗi cung ứng"]);
+  const [sourceTreatment, setSourceTreatment] = useState<SourceTreatment>("selective_translation");
   const [synthesisLength, setSynthesisLength] = useState(1400);
   const [synthesisAudience, setSynthesisAudience] = useState("Lãnh đạo doanh nghiệp và độc giả quan tâm kinh tế quốc tế");
   const [synthesisState, setSynthesisState] = useState<RunState>("idle");
   const [synthesisResult, setSynthesisResult] = useState<GenerateResponse | null>(null);
+  const [synthesisPlan, setSynthesisPlan] = useState<EditorialPlan | null>(null);
+  const [synthesisStage, setSynthesisStage] = useState<WorkflowStage>("brief");
 
+  const [originalTitle, setOriginalTitle] = useState("");
   const [topic, setTopic] = useState("Tái cấu trúc thương mại toàn cầu và vị thế của Việt Nam");
   const [thesis, setThesis] = useState("");
   const [audience, setAudience] = useState("Doanh nghiệp, nhà hoạch định chính sách và độc giả chuyên ngành");
   const [geography, setGeography] = useState("Việt Nam, ASEAN và các nền kinh tế lớn");
   const [period, setPeriod] = useState("Hiện tại và triển vọng 12 tháng tới");
-  const [articleType, setArticleType] = useState("Phân tích chính sách");
+  const [articleType, setArticleType] = useState("Để AI đề xuất");
   const [lenses, setLenses] = useState<string[]>(["Kinh tế", "Thương mại", "Việt Nam"]);
   const [evidenceNotes, setEvidenceNotes] = useState("");
   const [originalLength, setOriginalLength] = useState(1800);
   const [originalState, setOriginalState] = useState<RunState>("idle");
   const [originalResult, setOriginalResult] = useState<GenerateResponse | null>(null);
   const [originalView, setOriginalView] = useState<OriginalView>("outline");
+  const [originalPlan, setOriginalPlan] = useState<EditorialPlan | null>(null);
+  const [originalStage, setOriginalStage] = useState<WorkflowStage>("brief");
 
   const [usage, setUsage] = useState<SessionUsage>({ input: 0, output: 0, total: 0 });
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -134,31 +159,34 @@ export function EditorialStudio() {
 
   const activeState = mode === "synthesis" ? synthesisState : originalState;
   const activeResult = mode === "synthesis" ? synthesisResult : originalResult;
+  const activeStage = mode === "synthesis" ? synthesisStage : originalStage;
 
   const activeStep = useMemo(() => {
-    if (mode === "synthesis") {
-      if (synthesisState === "done") return 4;
-      if (synthesisState === "running") return 2;
-      return sources.some((source) => source.content.trim()) ? 1 : 0;
-    }
-
-    if (originalState === "done" && originalView === "draft") return 4;
-    if (originalState === "done") return 3;
-    if (originalState === "running") return 2;
-    return topic.trim() ? 1 : 0;
-  }, [mode, originalState, originalView, sources, synthesisState, topic]);
+    const stageIndex: Record<WorkflowStage, number> = {
+      brief: 0,
+      strategy: 1,
+      outline: 2,
+      draft: 3,
+      review: 4,
+    };
+    return stageIndex[activeStage];
+  }, [activeStage]);
 
   const showNotice = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2600);
   };
 
-  const addUsage = (result: GenerateResponse) => {
+  const addTokenUsage = (usageItem: GenerateResponse["usage"]) => {
     setUsage((current) => ({
-      input: current.input + result.usage.inputTokens,
-      output: current.output + result.usage.outputTokens,
-      total: current.total + result.usage.totalTokens,
+      input: current.input + usageItem.inputTokens,
+      output: current.output + usageItem.outputTokens,
+      total: current.total + usageItem.totalTokens,
     }));
+  };
+
+  const addUsage = (result: GenerateResponse) => {
+    addTokenUsage(result.usage);
     setHistory((current) => [
       {
         id: result.id,
@@ -174,21 +202,80 @@ export function EditorialStudio() {
     ].slice(0, 4));
   };
 
+  const synthesisPayload = (approvedPlan?: EditorialPlan): SynthesisRequest => ({
+    mode: "synthesis",
+    sources,
+    workingTitle: synthesisTitle,
+    audience: synthesisAudience,
+    angle: synthesisAngle,
+    fidelity,
+    commentaryRatio: approvedPlan?.intensity ?? commentaryRatio,
+    commentaryAspects: approvedPlan?.selectedAspects ?? commentaryAspects,
+    sourceTreatment: approvedPlan?.sourceTreatment ?? sourceTreatment,
+    targetLength: synthesisLength,
+    approvedPlan,
+  });
+
+  const originalPayload = (approvedPlan?: EditorialPlan): OriginalRequest => ({
+    mode: "original",
+    workingTitle: originalTitle,
+    topic,
+    thesis,
+    audience,
+    geography,
+    period,
+    articleType,
+    lenses,
+    evidenceNotes,
+    targetLength: originalLength,
+    approvedPlan,
+  });
+
+  const requestSynthesisPlan = async () => {
+    if (!sources.some((source) => source.content.trim())) {
+      setError("Hãy dán nội dung hoặc mô tả ít nhất một nguồn trước khi lập chiến lược.");
+      return;
+    }
+    setSynthesisState("planning");
+    setError("");
+    try {
+      const plan = await planStrategy(synthesisPayload());
+      setSynthesisPlan(plan);
+      setSynthesisStage("strategy");
+      setSynthesisState("idle");
+      addTokenUsage(plan.usage);
+      showNotice("AI planner đã đề xuất chiến lược biên tập");
+    } catch (caught) {
+      setSynthesisState("error");
+      setError(caught instanceof Error ? caught.message : "Không thể đề xuất chiến lược.");
+    }
+  };
+
+  const requestOriginalPlan = async () => {
+    setOriginalState("planning");
+    setError("");
+    try {
+      const plan = await planStrategy(originalPayload());
+      setOriginalPlan(plan);
+      setOriginalStage("strategy");
+      setOriginalState("idle");
+      addTokenUsage(plan.usage);
+      showNotice("AI planner đã đề xuất chiến lược biên tập");
+    } catch (caught) {
+      setOriginalState("error");
+      setError(caught instanceof Error ? caught.message : "Không thể đề xuất chiến lược.");
+    }
+  };
+
   const runSynthesis = async () => {
+    if (!synthesisPlan) return;
     setSynthesisState("running");
     setError("");
     try {
-      const result = await generateDraft({
-        mode: "synthesis",
-        sources,
-        audience: synthesisAudience,
-        angle: synthesisAngle,
-        fidelity,
-        commentaryRatio,
-        targetLength: synthesisLength,
-      });
+      const result = await generateDraft(synthesisPayload(synthesisPlan));
       setSynthesisResult(result);
       setSynthesisState("done");
+      setSynthesisStage("draft");
       addUsage(result);
       showNotice("Đã tạo bản tổng hợp mô phỏng");
     } catch (caught) {
@@ -198,25 +285,15 @@ export function EditorialStudio() {
   };
 
   const runOriginal = async () => {
+    if (!originalPlan) return;
     setOriginalState("running");
     setOriginalView("outline");
     setError("");
     try {
-      const payload: OriginalRequest = {
-        mode: "original",
-        topic,
-        thesis,
-        audience,
-        geography,
-        period,
-        articleType,
-        lenses,
-        evidenceNotes,
-        targetLength: originalLength,
-      };
-      const result = await generateDraft(payload);
+      const result = await generateDraft(originalPayload(originalPlan));
       setOriginalResult(result);
       setOriginalState("done");
+      setOriginalStage("outline");
       addUsage(result);
       showNotice("Đề cương mô phỏng đã sẵn sàng");
     } catch (caught) {
@@ -252,8 +329,9 @@ export function EditorialStudio() {
   const saveDraft = () => {
     const draft = {
       mode,
-      synthesis: { sources, synthesisAngle, fidelity, commentaryRatio, synthesisLength, synthesisAudience },
-      original: { topic, thesis, audience, geography, period, articleType, lenses, evidenceNotes, originalLength },
+      schemaVersion: 2,
+      synthesis: { sources, synthesisTitle, synthesisAngle, fidelity, commentaryRatio, commentaryAspects, sourceTreatment, synthesisLength, synthesisAudience, synthesisStage, synthesisPlan },
+      original: { originalTitle, topic, thesis, audience, geography, period, articleType, lenses, evidenceNotes, originalLength, originalStage, originalPlan },
       savedAt: new Date().toISOString(),
     };
     localStorage.setItem("editorial-intelligence-draft", JSON.stringify(draft));
@@ -349,12 +427,24 @@ export function EditorialStudio() {
             activeStep={activeStep}
           />
 
-          {mode === "synthesis" ? (
+          {mode === "synthesis" && synthesisStage === "strategy" && synthesisPlan ? (
+            <StrategyRoom
+              mode="synthesis"
+              plan={synthesisPlan}
+              onChange={(patch) => setSynthesisPlan((current) => current ? { ...current, ...patch } : current)}
+              onBack={() => { setSynthesisStage("brief"); setSynthesisState("idle"); }}
+              onApprove={runSynthesis}
+              busy={synthesisState === "running"}
+            />
+          ) : mode === "synthesis" ? (
             <SynthesisWorkspace
+              stage={synthesisStage}
               sources={sources}
               updateSource={updateSource}
               addSource={addSource}
               removeSource={removeSource}
+              workingTitle={synthesisTitle}
+              setWorkingTitle={setSynthesisTitle}
               angle={synthesisAngle}
               setAngle={setSynthesisAngle}
               fidelity={fidelity}
@@ -367,10 +457,22 @@ export function EditorialStudio() {
               setAudience={setSynthesisAudience}
               state={synthesisState}
               result={synthesisResult}
-              onGenerate={runSynthesis}
+              onPlan={requestSynthesisPlan}
+            />
+          ) : originalStage === "strategy" && originalPlan ? (
+            <StrategyRoom
+              mode="original"
+              plan={originalPlan}
+              onChange={(patch) => setOriginalPlan((current) => current ? { ...current, ...patch } : current)}
+              onBack={() => { setOriginalStage("brief"); setOriginalState("idle"); }}
+              onApprove={runOriginal}
+              busy={originalState === "running"}
             />
           ) : (
             <OriginalWorkspace
+              stage={originalStage}
+              workingTitle={originalTitle}
+              setWorkingTitle={setOriginalTitle}
               topic={topic}
               setTopic={setTopic}
               thesis={thesis}
@@ -392,8 +494,8 @@ export function EditorialStudio() {
               state={originalState}
               result={originalResult}
               view={originalView}
-              setView={setOriginalView}
-              onGenerate={runOriginal}
+              setView={(view) => { setOriginalView(view); setOriginalStage(view === "draft" ? "draft" : "outline"); }}
+              onPlan={requestOriginalPlan}
             />
           )}
 
@@ -474,10 +576,13 @@ function WorkflowSteps({ labels, activeStep }: { labels: string[]; activeStep: n
 }
 
 type SynthesisWorkspaceProps = {
+  stage: WorkflowStage;
   sources: SourceInput[];
   updateSource: (id: string, patch: Partial<SourceInput>) => void;
   addSource: () => void;
   removeSource: (id: string) => void;
+  workingTitle: string;
+  setWorkingTitle: (value: string) => void;
   angle: string;
   setAngle: (value: string) => void;
   fidelity: SynthesisRequest["fidelity"];
@@ -490,15 +595,18 @@ type SynthesisWorkspaceProps = {
   setAudience: (value: string) => void;
   state: RunState;
   result: GenerateResponse | null;
-  onGenerate: () => void;
+  onPlan: () => void;
 };
 
 function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
   const {
+    stage,
     sources,
     updateSource,
     addSource,
     removeSource,
+    workingTitle,
+    setWorkingTitle,
     angle,
     setAngle,
     fidelity,
@@ -511,18 +619,29 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
     setAudience,
     state,
     result,
-    onGenerate,
+    onPlan,
   } = props;
 
   return (
     <>
-      <div className="input-grid synthesis-grid">
+      {stage === "brief" && <div className="input-grid synthesis-grid">
         <Panel
           icon={<Link2 size={18} />}
           title="Nguồn đầu vào"
           description="Dán URL hoặc trích đoạn. Hệ thống không tự truy cập URL trong bản mô phỏng."
           badge={`${sources.length} nguồn`}
         >
+          <label>
+            <span>Chủ đề / tiêu đề làm việc</span>
+            <textarea
+              className="topic-input"
+              rows={2}
+              value={workingTitle}
+              onChange={(event) => setWorkingTitle(event.target.value)}
+              placeholder="Có thể để trống để AI đề xuất 3 phương án tiêu đề"
+            />
+          </label>
+
           <div className="source-list">
             {sources.map((source, index) => (
               <div className="source-card" key={source.id}>
@@ -589,7 +708,7 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
 
           <label className="range-field">
             <span><strong>Tỷ lệ bình luận biên tập</strong><output>{commentaryRatio}%</output></span>
-            <input type="range" min="10" max="70" step="5" value={commentaryRatio} onChange={(event) => setCommentaryRatio(Number(event.target.value))} />
+            <input type="range" min="10" max="60" step="5" value={commentaryRatio} onChange={(event) => setCommentaryRatio(Number(event.target.value))} />
             <small>Phần còn lại ưu tiên tổng hợp và biên dịch nội dung nguồn.</small>
           </label>
 
@@ -611,6 +730,7 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
                 <option value={1400}>1.400 từ</option>
                 <option value={2000}>2.000 từ</option>
               </select>
+              <small className="field-hint">≈ {Math.ceil(targetLength / 500)} trang A4 sau định dạng</small>
             </label>
             <label>
               <span>Ngôn ngữ đầu ra</span>
@@ -620,13 +740,13 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
             </label>
           </div>
 
-          <button className="primary-cta" type="button" onClick={onGenerate} disabled={state === "running"}>
-            {state === "running" ? <LoaderCircle className="spin" size={18} /> : <Languages size={18} />}
-            {state === "running" ? "Đang phân tích nguồn…" : "Phân tích & tạo bản tổng hợp"}
-            {state !== "running" && <ArrowRight size={17} />}
+          <button className="primary-cta" type="button" onClick={onPlan} disabled={state === "planning"}>
+            {state === "planning" ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
+            {state === "planning" ? "AI đang phân tích brief…" : "Phân tích yêu cầu & đề xuất chiến lược"}
+            {state !== "planning" && <ArrowRight size={17} />}
           </button>
         </Panel>
-      </div>
+      </div>}
 
       <ResultStage
         state={state}
@@ -640,6 +760,9 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
 }
 
 type OriginalWorkspaceProps = {
+  stage: WorkflowStage;
+  workingTitle: string;
+  setWorkingTitle: (value: string) => void;
   topic: string;
   setTopic: (value: string) => void;
   thesis: string;
@@ -662,11 +785,14 @@ type OriginalWorkspaceProps = {
   result: GenerateResponse | null;
   view: OriginalView;
   setView: (view: OriginalView) => void;
-  onGenerate: () => void;
+  onPlan: () => void;
 };
 
 function OriginalWorkspace(props: OriginalWorkspaceProps) {
   const {
+    stage,
+    workingTitle,
+    setWorkingTitle,
     topic,
     setTopic,
     thesis,
@@ -689,18 +815,22 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
     result,
     view,
     setView,
-    onGenerate,
+    onPlan,
   } = props;
 
   return (
     <>
-      <div className="input-grid original-grid">
+      {stage === "brief" && <div className="input-grid original-grid">
         <Panel
           icon={<Target size={18} />}
           title="Editorial brief"
           description="Xác định câu hỏi và luận điểm trước khi hệ thống đề xuất cấu trúc bài."
           badge="Bắt buộc"
         >
+          <label>
+            <span>Tiêu đề làm việc</span>
+            <input value={workingTitle} onChange={(event) => setWorkingTitle(event.target.value)} placeholder="Có thể để trống để AI đề xuất" />
+          </label>
           <label>
             <span>Chủ đề trung tâm</span>
             <textarea className="topic-input" rows={3} value={topic} onChange={(event) => setTopic(event.target.value)} />
@@ -731,8 +861,9 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
           description="Chọn lăng kính phân tích và yêu cầu bằng chứng cho bản thảo mới."
         >
           <label>
-            <span>Loại bài</span>
+            <span>Định hướng ban đầu</span>
             <select value={articleType} onChange={(event) => setArticleType(event.target.value)}>
+              <option>Để AI đề xuất</option>
               <option>Phân tích chính sách</option>
               <option>Giải mã sự kiện</option>
               <option>Triển vọng thị trường</option>
@@ -763,6 +894,7 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
               <option value={1800}>1.800 từ — tiêu chuẩn</option>
               <option value={2500}>2.500 từ — chuyên sâu</option>
             </select>
+            <small className="field-hint">≈ {Math.ceil(targetLength / 500)} trang A4 sau định dạng</small>
           </label>
 
           <div className="quality-note">
@@ -770,13 +902,13 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
             <div><strong>Chuẩn đầu ra</strong><span>Có luận điểm, phản biện, hàm ý cho Việt Nam và checklist kiểm chứng.</span></div>
           </div>
 
-          <button className="primary-cta" type="button" onClick={onGenerate} disabled={state === "running" || !topic.trim()}>
-            {state === "running" ? <LoaderCircle className="spin" size={18} /> : <WandSparkles size={18} />}
-            {state === "running" ? "Đang xây góc tiếp cận…" : "Tạo đề cương chiến lược"}
-            {state !== "running" && <ArrowRight size={17} />}
+          <button className="primary-cta" type="button" onClick={onPlan} disabled={state === "planning" || !topic.trim()}>
+            {state === "planning" ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
+            {state === "planning" ? "AI đang phân tích brief…" : "Phân tích yêu cầu & đề xuất chiến lược"}
+            {state !== "planning" && <ArrowRight size={17} />}
           </button>
         </Panel>
-      </div>
+      </div>}
 
       {result && state === "done" ? (
         <section className="result-stage original-result">
@@ -829,13 +961,16 @@ function Panel({ icon, title, description, badge, children }: { icon: ReactNode;
 }
 
 function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { state: RunState; result: GenerateResponse | null; mode: EditorialMode; emptyTitle: string; emptyDescription: string }) {
-  if (state === "running") {
+  if (state === "running" || state === "planning") {
+    const planning = state === "planning";
     return (
       <section className="result-stage processing-state" aria-live="polite">
         <div className="processing-orbit"><Bot size={30} /><span /><span /></div>
-        <p className="eyebrow">Agent đang phối hợp</p>
-        <h3>{mode === "synthesis" ? "Đọc nguồn, đối chiếu và dựng bình luận…" : "Xây góc tiếp cận và chuỗi luận điểm…"}</h3>
-        <p>Số liệu hiển thị là mô phỏng. Hệ thống chưa gọi API AI trả phí.</p>
+        <p className="eyebrow">{planning ? "AI planner đang phân tích" : "Agent đang phối hợp"}</p>
+        <h3>{planning
+          ? "Đang xếp hạng dạng bài và thiết kế chuỗi agent…"
+          : mode === "synthesis" ? "Đọc nguồn, đối chiếu và dựng bình luận…" : "Xây góc tiếp cận và chuỗi luận điểm…"}</h3>
+        <p>{planning ? "Hệ thống chỉ đề xuất chiến lược; chưa bắt đầu viết nội dung." : "Số liệu hiển thị là mô phỏng. Hệ thống chưa gọi API AI trả phí."}</p>
       </section>
     );
   }
@@ -945,6 +1080,7 @@ function TokenSidebar({ mode, state, usage, history }: { mode: EditorialMode; st
   const agentNames = mode === "synthesis"
     ? ["Source Reader", "Translator", "Policy Analyst", "Editor", "Fact-checker"]
     : ["Researcher", "Angle Strategist", "Writer", "Editor", "Fact-checker"];
+  const active = state === "running" || state === "planning";
 
   return (
     <aside className="token-sidebar">
@@ -970,10 +1106,10 @@ function TokenSidebar({ mode, state, usage, history }: { mode: EditorialMode; st
       </div>
 
       <section className="agent-section">
-        <div className="section-label"><span>Đội agent</span><small>{state === "running" ? "Đang chạy" : state === "done" ? "Hoàn tất" : "Chờ lệnh"}</small></div>
+        <div className="section-label"><span>Đội agent</span><small>{state === "planning" ? "Đang lập kế hoạch" : state === "running" ? "Đang sản xuất" : state === "done" ? "Hoàn tất" : "Chờ lệnh"}</small></div>
         <ul className="agent-list">
           {agentNames.map((agent, index) => {
-            const status = state === "done" ? "done" : state === "running" && index < 3 ? "running" : "idle";
+            const status = state === "done" ? "done" : active && index < (state === "planning" ? 2 : 3) ? "running" : "idle";
             return (
               <li key={agent}>
                 <span className={classNames("agent-dot", status)}>{status === "done" ? <Check size={10} /> : index + 1}</span>
