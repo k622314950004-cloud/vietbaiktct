@@ -133,7 +133,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
         <div className="strategy-confidence">
           <span>Độ phù hợp</span>
           <strong>{recommendedFormat.fit}%</strong>
-          <small>Mock estimate</small>
+          <small>{plan.provider === "live" ? "Live planner" : "Mock estimate"}</small>
         </div>
       </header>
 

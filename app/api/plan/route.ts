@@ -3,6 +3,7 @@ import { getAiProvider } from "@/lib/ai/provider";
 import { isGenerateRequest } from "@/lib/ai/validation";
 
 export const runtime = "nodejs";
+export const maxDuration = 180;
 
 export async function POST(request: Request) {
   try {

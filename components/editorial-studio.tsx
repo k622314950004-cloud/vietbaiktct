@@ -30,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   EditorialPlan,
   EditorialMode,
@@ -46,6 +46,15 @@ import { StrategyRoom } from "@/components/strategy-room";
 
 type RunState = "idle" | "planning" | "running" | "done" | "error";
 type OriginalView = "outline" | "draft";
+type ProviderStatus = {
+  provider: string;
+  live: boolean;
+  configured: boolean;
+  model: string;
+  reviewModel: string;
+  reasoningEffort: string;
+  responseStorage: boolean;
+};
 
 type SessionUsage = {
   input: number;
@@ -163,6 +172,24 @@ export function EditorialStudio() {
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [providerStatus, setProviderStatus] = useState<ProviderStatus>({
+    provider: "mock",
+    live: false,
+    configured: true,
+    model: "Mock provider",
+    reviewModel: "Mock provider",
+    reasoningEffort: "n/a",
+    responseStorage: false,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/status", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((status: ProviderStatus) => { if (!cancelled) setProviderStatus(status); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
 
   const activeState = mode === "synthesis" ? synthesisState : originalState;
   const activeResult = mode === "synthesis" ? synthesisResult : originalResult;
@@ -374,6 +401,7 @@ export function EditorialStudio() {
         setMode={setMode}
         history={history}
         onApi={() => setApiModalOpen(true)}
+        apiLive={providerStatus.live && providerStatus.configured}
       />
 
       <div className="app-main">
@@ -391,7 +419,10 @@ export function EditorialStudio() {
           <div className="header-actions">
             <div className="system-status">
               <span className="status-dot" />
-              <span><strong>Mô phỏng</strong><small>API chưa kết nối</small></span>
+              <span>
+                <strong>{providerStatus.live && providerStatus.configured ? "Live API" : providerStatus.live ? "Thiếu API key" : "Mô phỏng"}</strong>
+                <small>{providerStatus.live ? providerStatus.model : "API chưa kết nối"}</small>
+              </span>
             </div>
             <button className="button button-quiet" type="button" onClick={saveDraft}>
               <Save size={16} />
@@ -536,11 +567,12 @@ export function EditorialStudio() {
           stage={activeStage}
           state={activeState}
           usage={usage}
+          providerStatus={providerStatus}
         />
         </div>
       </div>
 
-      {apiModalOpen && <ApiModal onClose={() => setApiModalOpen(false)} />}
+      {apiModalOpen && <ApiModal status={providerStatus} onClose={() => setApiModalOpen(false)} />}
 
       {notice && (
         <div className="toast" role="status">
@@ -556,11 +588,13 @@ function AppSidebar({
   setMode,
   history,
   onApi,
+  apiLive,
 }: {
   mode: EditorialMode;
   setMode: (mode: EditorialMode) => void;
   history: HistoryItem[];
   onApi: () => void;
+  apiLive: boolean;
 }) {
   return (
     <aside className="app-sidebar">
@@ -613,7 +647,7 @@ function AppSidebar({
 
       <button className="sidebar-api" type="button" onClick={onApi}>
         <span><Settings2 size={17} /></span>
-        <div><strong>Cấu hình API</strong><small>Đang dùng mock provider</small></div>
+        <div><strong>Cấu hình API</strong><small>{apiLive ? "Live provider đã kết nối" : "Đang dùng mock provider"}</small></div>
         <ChevronRight size={14} />
       </button>
     </aside>
@@ -1062,7 +1096,7 @@ function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { st
             <p className="eyebrow">Bản thảo mô phỏng</p>
             <h3>{mode === "synthesis" ? "Bản tổng hợp & bình luận" : "Bản thảo mới"}</h3>
           </div>
-          <span className="simulation-pill"><Sparkles size={14} /> Mock AI</span>
+          <span className="simulation-pill"><Sparkles size={14} /> {result.provider === "live" ? "Live AI" : "Mock AI"}</span>
         </div>
         <ArticlePreview result={result} />
       </section>
@@ -1152,7 +1186,7 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
   );
 }
 
-function TokenSidebar({ mode, stage, state, usage }: { mode: EditorialMode; stage: WorkflowStage; state: RunState; usage: SessionUsage }) {
+function TokenSidebar({ mode, stage, state, usage, providerStatus }: { mode: EditorialMode; stage: WorkflowStage; state: RunState; usage: SessionUsage; providerStatus: ProviderStatus }) {
   const [panel, setPanel] = useState<"assistant" | "usage">("assistant");
   const budget = 1_000_000;
   const progress = Math.min(100, (usage.total / budget) * 100);
@@ -1182,7 +1216,7 @@ function TokenSidebar({ mode, stage, state, usage }: { mode: EditorialMode; stag
     <aside className="token-sidebar">
       <div className="sidebar-heading">
         <div className="assistant-title"><span><Bot size={18} /></span><div><p>AI workspace</p><h2>Trợ lý biên tập</h2></div></div>
-        <span className="live-indicator"><i /> MOCK</span>
+        <span className={classNames("live-indicator", providerStatus.live && providerStatus.configured && "connected")}><i /> {providerStatus.live && providerStatus.configured ? "LIVE" : "MOCK"}</span>
       </div>
 
       <div className="context-tabs" role="tablist" aria-label="Trợ lý và mức sử dụng">
@@ -1215,8 +1249,8 @@ function TokenSidebar({ mode, stage, state, usage }: { mode: EditorialMode; stag
 
           <label className="assistant-composer">
             <span>Hỏi trợ lý</span>
-            <textarea disabled rows={3} placeholder="Khả dụng sau khi kết nối API…" />
-            <small>Dùng @ để nhắc nguồn hoặc / để chọn tác vụ.</small>
+            <textarea disabled rows={3} placeholder={providerStatus.live ? "Chat trực tiếp sẽ được bổ sung ở phiên bản tiếp theo…" : "Khả dụng sau khi kết nối API…"} />
+            <small>{providerStatus.live ? `Đang dùng ${providerStatus.model}` : "Dùng @ để nhắc nguồn hoặc / để chọn tác vụ."}</small>
           </label>
         </div>
       ) : (
@@ -1232,7 +1266,7 @@ function TokenSidebar({ mode, stage, state, usage }: { mode: EditorialMode; stag
           </div>
           <div className="api-card">
             <LockKeyhole size={17} />
-            <div><strong>Không phát sinh chi phí</strong><span>Mock provider chưa gọi API trả phí.</span></div>
+            <div><strong>{providerStatus.live ? "Usage từ live API" : "Không phát sinh chi phí"}</strong><span>{providerStatus.live ? `${providerStatus.model} · ${providerStatus.reasoningEffort}` : "Mock provider chưa gọi API trả phí."}</span></div>
           </div>
         </div>
       )}
@@ -1240,18 +1274,20 @@ function TokenSidebar({ mode, stage, state, usage }: { mode: EditorialMode; stag
   );
 }
 
-function ApiModal({ onClose }: { onClose: () => void }) {
+function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => void }) {
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="modal" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
         <button className="modal-close" type="button" onClick={onClose} aria-label="Đóng"><X size={18} /></button>
         <div className="modal-icon"><Settings2 size={24} /></div>
         <p className="eyebrow">Kết nối mô hình</p>
-        <h2 id="api-modal-title">API sẽ được cấu hình an toàn ở máy chủ</h2>
-        <p className="modal-lead">Bản hiện tại dùng mock provider. Khi bạn cung cấp API, chỉ cần thêm provider phía server và các biến môi trường trên Vercel.</p>
+        <h2 id="api-modal-title">{status.live && status.configured ? "Live AI đã được kết nối" : "API được cấu hình an toàn ở máy chủ"}</h2>
+        <p className="modal-lead">Khóa API chỉ tồn tại trong Vercel Environment Variables và không được gửi xuống trình duyệt.</p>
         <div className="env-preview">
-          <div><span>AI_PROVIDER</span><code>mock</code></div>
-          <div><span>AI_MODEL_DEFAULT</span><code>chưa cấu hình</code></div>
+          <div><span>AI_PROVIDER</span><code>{status.provider}</code></div>
+          <div><span>AI_MODEL_DEFAULT</span><code>{status.model}</code></div>
+          <div><span>REVIEW_MODEL</span><code>{status.reviewModel}</code></div>
+          <div><span>REASONING</span><code>{status.reasoningEffort}</code></div>
           <div><span>AI_API_KEY</span><code>••••••••••••</code></div>
         </div>
         <div className="security-callout"><ShieldCheck size={20} /><div><strong>Nguyên tắc bảo mật</strong><span>Khóa API không bao giờ dùng tiền tố NEXT_PUBLIC và không được lưu trong localStorage.</span></div></div>

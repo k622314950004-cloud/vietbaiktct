@@ -24,17 +24,23 @@ Mở `http://localhost:3000`.
 
 ## API AI
 
-Bản hiện tại dùng `MockAiProvider`, không gọi API trả phí và không truy cập URL nguồn. Sao chép `.env.example` thành `.env.local` khi bắt đầu tích hợp provider thật.
+Bản hiện tại hỗ trợ hai provider: `mock` để chạy demo không phát sinh chi phí và `responses` để gọi Responses API tương thích OpenAI. Hệ thống không tự truy cập URL nguồn. Sao chép `.env.example` thành `.env.local` khi chạy provider thật tại máy.
 
 ```env
-AI_PROVIDER=mock
-AI_MODEL_DEFAULT=
+AI_PROVIDER=responses
+AI_BASE_URL=https://modelapi.vn/v1
+AI_MODEL_DEFAULT=gpt-6.1-sol
+AI_REVIEW_MODEL=gpt-6.1-sol
+AI_REASONING_EFFORT=xhigh
+AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=
+AI_TIMEOUT_MS=120000
+AI_MAX_OUTPUT_TOKENS=12000
 MAX_INPUT_CHARS=100000
 MONTHLY_TOKEN_BUDGET=1000000
 ```
 
-Luồng lập chiến lược nằm tại `app/api/plan/route.ts`; luồng tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. Hợp đồng dữ liệu và provider interface nằm trong `lib/ai/`. API key phải chỉ tồn tại phía server, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`.
+Luồng lập chiến lược nằm tại `app/api/plan/route.ts`; luồng tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. Live provider nằm tại `lib/ai/responses-provider.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 
 ## Kiểm tra
 
@@ -45,4 +51,4 @@ npm run build
 
 ## Triển khai Vercel
 
-Sau khi push repo lên GitHub, import repository vào Vercel. Với bản demo hiện tại không cần biến môi trường. Khi dùng API thật, cấu hình các biến môi trường trong Vercel Project Settings.
+Sau khi push repo lên GitHub, import repository vào Vercel. Demo `AI_PROVIDER=mock` không cần khóa. Với provider live, cấu hình toàn bộ biến môi trường trên trong Vercel Project Settings và bảo vệ deployment trước khi cấp khóa để tránh người lạ gọi API trả phí.

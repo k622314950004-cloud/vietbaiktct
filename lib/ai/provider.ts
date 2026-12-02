@@ -1,4 +1,5 @@
 import { MockAiProvider } from "./mock-provider";
+import { ResponsesAiProvider } from "./responses-provider";
 import type { AiProvider } from "./types";
 
 export function getAiProvider(): AiProvider {
@@ -6,6 +7,10 @@ export function getAiProvider(): AiProvider {
 
   if (provider === "mock") {
     return new MockAiProvider();
+  }
+
+  if (["responses", "openai", "openai-compatible", "modelapi"].includes(provider)) {
+    return new ResponsesAiProvider();
   }
 
   throw new Error(
