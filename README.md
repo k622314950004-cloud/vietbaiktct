@@ -1,0 +1,40 @@
+# Editorial Intelligence Desk
+
+Giao diện thử nghiệm cho hệ thống AI agent hỗ trợ viết bài kinh tế quốc tế bằng tiếng Việt. Ứng dụng có hai quy trình độc lập:
+
+1. **Tổng hợp / biên dịch có bình luận** — nhận nhiều nguồn, thiết lập mức độ bám sát và tách riêng bình luận biên tập.
+2. **Tự viết mới hoàn toàn** — đi từ editorial brief, lăng kính phân tích, đề cương đến bản thảo.
+
+## Chạy tại máy
+
+```bash
+npm install
+npm run dev
+```
+
+Mở `http://localhost:3000`.
+
+## API AI
+
+Bản hiện tại dùng `MockAiProvider`, không gọi API trả phí và không truy cập URL nguồn. Sao chép `.env.example` thành `.env.local` khi bắt đầu tích hợp provider thật.
+
+```env
+AI_PROVIDER=mock
+AI_MODEL_DEFAULT=
+AI_API_KEY=
+MAX_INPUT_CHARS=100000
+MONTHLY_TOKEN_BUDGET=1000000
+```
+
+Luồng gọi nằm tại `app/api/generate/route.ts`. Hợp đồng dữ liệu và provider interface nằm trong `lib/ai/`. API key phải chỉ tồn tại phía server, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`.
+
+## Kiểm tra
+
+```bash
+npm run typecheck
+npm run build
+```
+
+## Triển khai Vercel
+
+Sau khi push repo lên GitHub, import repository vào Vercel. Với bản demo hiện tại không cần biến môi trường. Khi dùng API thật, cấu hình các biến môi trường trong Vercel Project Settings.
