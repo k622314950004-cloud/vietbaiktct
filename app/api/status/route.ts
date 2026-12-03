@@ -9,8 +9,8 @@ export function GET() {
     provider,
     live,
     configured: live ? Boolean(process.env.AI_API_KEY || process.env.OPENAI_API_KEY) : true,
-    model: live ? process.env.AI_MODEL_DEFAULT || "gpt-6.1-sol" : "Mock provider",
-    reviewModel: live ? process.env.AI_REVIEW_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-6.1-sol" : "Mock provider",
+    model: live ? process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : "Mock provider",
+    reviewModel: live ? process.env.AI_REVIEW_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : "Mock provider",
     reasoningEffort: live ? process.env.AI_REASONING_EFFORT || "xhigh" : "n/a",
     responseStorage: false,
   });

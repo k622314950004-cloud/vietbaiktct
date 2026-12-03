@@ -29,8 +29,8 @@ Bản hiện tại hỗ trợ hai provider: `mock` để chạy demo không phá
 ```env
 AI_PROVIDER=responses
 AI_BASE_URL=https://modelapi.vn/v1
-AI_MODEL_DEFAULT=gpt-6.1-sol
-AI_REVIEW_MODEL=gpt-6.1-sol
+AI_MODEL_DEFAULT=gpt-5.6-sol
+AI_REVIEW_MODEL=gpt-5.6-sol
 AI_REASONING_EFFORT=xhigh
 AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=

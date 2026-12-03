@@ -269,7 +269,7 @@ export class ResponsesAiProvider implements AiProvider {
   constructor() {
     this.apiKey = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || "";
     this.baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-    this.model = process.env.AI_MODEL_DEFAULT || "gpt-6.1-sol";
+    this.model = process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol";
     this.reasoningEffort = process.env.AI_REASONING_EFFORT || "xhigh";
     this.timeoutMs = Number(process.env.AI_TIMEOUT_MS || 120_000);
     this.maxOutputTokens = Number(process.env.AI_MAX_OUTPUT_TOKENS || 12_000);
