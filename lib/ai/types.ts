@@ -72,6 +72,60 @@ export type SourceInput = {
   label: string;
   kind: "url" | "text";
   content: string;
+  origin?: "manual" | "discovery";
+  scope?: "vietnam" | "international";
+  publisher?: string;
+  sourceType?: SourceCandidateType;
+  snippet?: string;
+  reliabilityScore?: number;
+};
+
+export type SourceCandidateType =
+  | "official"
+  | "international_org"
+  | "research"
+  | "law_firm"
+  | "news"
+  | "unknown";
+
+export type SourceDiscoveryRequest = {
+  query: string;
+  angle?: string;
+  audience?: string;
+  vietnamCount: number;
+  internationalCount: number;
+  freshness: "year" | "three_years" | "any";
+  existingUrls: string[];
+};
+
+export type DiscoveredSource = {
+  id: string;
+  scope: "vietnam" | "international";
+  title: string;
+  publisher: string;
+  url: string;
+  domain: string;
+  publishedAt: string | null;
+  language: "vi" | "en" | "other";
+  snippet: string;
+  relevance: string;
+  role: string;
+  sourceType: SourceCandidateType;
+  reliabilityScore: number;
+  reliabilityReasons: string[];
+};
+
+export type SourceDiscoveryResponse = {
+  provider: "live";
+  sources: DiscoveredSource[];
+  queries: string[];
+  warnings: string[];
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimated: boolean;
+  };
 };
 
 export type SynthesisRequest = {

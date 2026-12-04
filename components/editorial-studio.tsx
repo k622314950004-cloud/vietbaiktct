@@ -38,11 +38,13 @@ import type {
   GenerateResponse,
   OriginalRequest,
   SourceInput,
+  DiscoveredSource,
   SynthesisRequest,
   SourceTreatment,
   WorkflowStage,
 } from "@/lib/ai/types";
 import { StrategyRoom } from "@/components/strategy-room";
+import { SourceDiscoveryModal } from "@/components/source-discovery-modal";
 
 type RunState = "idle" | "planning" | "running" | "done" | "error";
 type OriginalView = "outline" | "draft";
@@ -54,6 +56,7 @@ type ProviderStatus = {
   reviewModel: string;
   reasoningEffort: string;
   responseStorage: boolean;
+  sourceDiscovery?: { enabled: boolean; model: string | null };
 };
 
 type SessionUsage = {
@@ -103,6 +106,13 @@ function classNames(...values: Array<string | false | null | undefined>) {
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("vi-VN").format(value);
+}
+
+function hasReadableSource(sources: SourceInput[]) {
+  return sources.some((source) => {
+    const content = source.content.trim();
+    return content && !(source.kind === "url" && /^https?:\/\/\S+$/i.test(content));
+  });
 }
 
 async function generateDraft(payload: GenerateRequest): Promise<GenerateResponse> {
@@ -170,6 +180,7 @@ export function EditorialStudio() {
   const [usage, setUsage] = useState<SessionUsage>({ input: 0, output: 0, total: 0 });
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [discoveryOpen, setDiscoveryOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [providerStatus, setProviderStatus] = useState<ProviderStatus>({
@@ -180,6 +191,7 @@ export function EditorialStudio() {
     reviewModel: "Mock provider",
     reasoningEffort: "n/a",
     responseStorage: false,
+    sourceDiscovery: { enabled: false, model: null },
   });
 
   useEffect(() => {
@@ -306,6 +318,11 @@ export function EditorialStudio() {
 
   const runSynthesis = async () => {
     if (!synthesisPlan) return;
+    if (!hasReadableSource(sources)) {
+      setError("Các nguồn AI tìm thấy mới chỉ có metadata/URL. Hãy dán ít nhất một trích đoạn hoặc nội dung nguồn trước khi tạo bản thảo.");
+      setSynthesisStage("brief");
+      return;
+    }
     setSynthesisState("running");
     setError("");
     try {
@@ -314,7 +331,7 @@ export function EditorialStudio() {
       setSynthesisState("done");
       setSynthesisStage("draft");
       addUsage(result);
-      showNotice("Đã tạo bản tổng hợp mô phỏng");
+      showNotice("Đã tạo bản tổng hợp");
     } catch (caught) {
       setSynthesisState("error");
       setError(caught instanceof Error ? caught.message : "Không thể tạo bản thảo.");
@@ -353,6 +370,31 @@ export function EditorialStudio() {
         content: "",
       },
     ]);
+  };
+
+  const importDiscoveredSources = (discovered: DiscoveredSource[]) => {
+    setSources((current) => {
+      const existing = new Set(current.map((source) => source.content.trim()).filter(Boolean));
+      const retained = current.filter((source) => source.content.trim() || !/^Nguồn (quốc tế|đối chiếu)/.test(source.label));
+      const additions: SourceInput[] = discovered
+        .filter((source) => !existing.has(source.url))
+        .slice(0, Math.max(0, 8 - retained.length))
+        .map((source) => ({
+          id: `discovered-${source.id}`,
+          label: source.title,
+          kind: "url",
+          content: source.url,
+          origin: "discovery",
+          scope: source.scope,
+          publisher: source.publisher,
+          sourceType: source.sourceType,
+          snippet: source.snippet,
+          reliabilityScore: source.reliabilityScore,
+        }));
+      return [...retained, ...additions];
+    });
+    setDiscoveryOpen(false);
+    showNotice(`Đã thêm ${discovered.length} nguồn AI đề xuất vào brief`);
   };
 
   const removeSource = (id: string) => {
@@ -482,6 +524,7 @@ export function EditorialStudio() {
               sources={sources}
               updateSource={updateSource}
               addSource={addSource}
+              onDiscover={() => setDiscoveryOpen(true)}
               removeSource={removeSource}
               workingTitle={synthesisTitle}
               setWorkingTitle={setSynthesisTitle}
@@ -573,6 +616,17 @@ export function EditorialStudio() {
       </div>
 
       {apiModalOpen && <ApiModal status={providerStatus} onClose={() => setApiModalOpen(false)} />}
+      {discoveryOpen && (
+        <SourceDiscoveryModal
+          initialQuery={synthesisTitle}
+          angle={synthesisAngle}
+          audience={synthesisAudience}
+          existingUrls={sources.filter((source) => source.kind === "url").map((source) => source.content)}
+          maxSelectable={Math.max(0, 8 - sources.filter((source) => source.content.trim()).length)}
+          onClose={() => setDiscoveryOpen(false)}
+          onImport={importDiscoveredSources}
+        />
+      )}
 
       {notice && (
         <div className="toast" role="status">
@@ -693,6 +747,7 @@ type SynthesisWorkspaceProps = {
   sources: SourceInput[];
   updateSource: (id: string, patch: Partial<SourceInput>) => void;
   addSource: () => void;
+  onDiscover: () => void;
   removeSource: (id: string) => void;
   workingTitle: string;
   setWorkingTitle: (value: string) => void;
@@ -717,6 +772,7 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
     sources,
     updateSource,
     addSource,
+    onDiscover,
     removeSource,
     workingTitle,
     setWorkingTitle,
@@ -760,6 +816,7 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
               <div className="source-card" key={source.id}>
                 <div className="source-card-head">
                   <span className="source-index">S{index + 1}</span>
+                  {source.origin === "discovery" && <span className="source-origin-badge"><Sparkles size={11} /> AI tìm thấy</span>}
                   <div className="source-kind" role="group" aria-label={`Loại nguồn ${index + 1}`}>
                     <button
                       type="button"
@@ -791,12 +848,20 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
                     placeholder={source.kind === "url" ? "https://… hoặc mô tả tài liệu" : "Dán nội dung nguồn tại đây…"}
                   />
                 </label>
+                {source.origin === "discovery" && (
+                  <div className="source-metadata-warning">
+                    <Globe2 size={14} />
+                    <div><strong>{source.scope === "vietnam" ? "Nguồn Việt Nam" : "Nguồn quốc tế"}{source.publisher ? ` · ${source.publisher}` : ""}</strong><span>URL có citation từ web search nhưng hệ thống chưa đọc toàn văn. Hãy bổ sung trích đoạn để dùng làm bằng chứng.</span></div>
+                    {typeof source.reliabilityScore === "number" && <b>{source.reliabilityScore}/100</b>}
+                  </div>
+                )}
               </div>
             ))}
           </div>
-          <button className="text-button" type="button" onClick={addSource} disabled={sources.length >= 5}>
-            <Plus size={15} /> Thêm nguồn đối chiếu
-          </button>
+          <div className="source-actions">
+            <button className="text-button" type="button" onClick={addSource} disabled={sources.length >= 8}><Plus size={15} /> Thêm nguồn thủ công</button>
+            <button className="source-discovery-trigger" type="button" onClick={onDiscover} disabled={sources.filter((source) => source.content.trim()).length >= 8}><Sparkles size={15} /> AI tự tìm nguồn phù hợp</button>
+          </div>
         </Panel>
 
         <Panel

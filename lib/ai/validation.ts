@@ -31,7 +31,7 @@ export function isGenerateRequest(value: unknown): value is GenerateRequest {
     return (
       Array.isArray(value.sources) &&
       value.sources.length >= 1 &&
-      value.sources.length <= 5 &&
+      value.sources.length <= 8 &&
       value.sources.every(isSource) &&
       isString(value.workingTitle, 500) &&
       isString(value.audience, 2_000) &&

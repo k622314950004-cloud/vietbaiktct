@@ -11,6 +11,8 @@ Mỗi quy trình gồm 5 giai đoạn có kiểm soát:
 
 AI planner xếp hạng dạng bài, đề xuất tiêu đề, mức phân tích và chuỗi agent. Hệ thống chỉ bắt đầu tạo nội dung sau khi người dùng duyệt chiến lược.
 
+Trong workflow tổng hợp/biên dịch, nút **AI tự tìm nguồn phù hợp** dùng web search để cân bằng nguồn quốc tế và nguồn Việt Nam. Chỉ các URL có citation từ công cụ tìm kiếm mới được hiển thị; người dùng duyệt trước khi thêm. Kết quả tìm nguồn là metadata, không được coi là hệ thống đã đọc toàn văn.
+
 Giao diện dùng mô hình writing workspace ba vùng: điều hướng và lịch sử bài ở bên trái, brief/editor ở trung tâm, AI trợ lý theo ngữ cảnh cùng thống kê usage ở bên phải. Trên tablet và mobile, các vùng phụ tự thu gọn để ưu tiên nội dung đang viết.
 
 ## Chạy tại máy
@@ -36,11 +38,15 @@ AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=
 AI_TIMEOUT_MS=120000
 AI_MAX_OUTPUT_TOKENS=12000
+AI_WEB_SEARCH_ENABLED=true
+AI_DISCOVERY_MODEL=gpt-5.6-sol
+AI_DISCOVERY_REASONING_EFFORT=low
+AI_DISCOVERY_CONTEXT_SIZE=medium
 MAX_INPUT_CHARS=100000
 MONTHLY_TOKEN_BUDGET=1000000
 ```
 
-Luồng lập chiến lược nằm tại `app/api/plan/route.ts`; luồng tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. Live provider nằm tại `lib/ai/responses-provider.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
+Luồng tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. Live provider nằm tại `lib/ai/responses-provider.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 
 ## Kiểm tra
 
