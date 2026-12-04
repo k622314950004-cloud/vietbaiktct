@@ -16,6 +16,7 @@ import {
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import type { DiscoveredSource, SourceDiscoveryResponse } from "@/lib/ai/types";
+import { fetchJson } from "@/lib/client/fetch-json";
 
 type Props = {
   initialQuery: string;
@@ -65,7 +66,7 @@ export function SourceDiscoveryModal(props: Props) {
     setResult(null);
     setSelected(new Set());
     try {
-      const response = await fetch("/api/sources/discover", {
+      const { response, data } = await fetchJson<SourceDiscoveryResponse>("/api/sources/discover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -78,7 +79,6 @@ export function SourceDiscoveryModal(props: Props) {
           existingUrls: props.existingUrls,
         }),
       });
-      const data = await response.json() as SourceDiscoveryResponse | { error?: string };
       if (!response.ok || !("sources" in data)) throw new Error("error" in data && data.error ? data.error : "Không thể tìm nguồn.");
       setResult(data);
       setState("done");

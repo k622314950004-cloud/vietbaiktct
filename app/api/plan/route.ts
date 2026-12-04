@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getAiProvider } from "@/lib/ai/provider";
 import { isGenerateRequest } from "@/lib/ai/validation";
+import { aiErrorResponse } from "@/lib/ai/api-errors";
 
 export const runtime = "nodejs";
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +29,6 @@ export async function POST(request: Request) {
     const result = await provider.plan(body);
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Không thể lập chiến lược biên tập.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return aiErrorResponse(error, "Không thể lập chiến lược biên tập.");
   }
 }

@@ -144,7 +144,7 @@ export async function scanTrendingTopics(limit: number): Promise<TrendScanRespon
     "Không dùng nguồn ngoài cửa sổ 12 giờ làm citation xác nhận. Không đưa URL không có citation web search.",
   ].join("\n");
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), Number(process.env.AI_TIMEOUT_MS || 120_000));
+  const timeout = setTimeout(() => controller.abort(), Number(process.env.AI_TIMEOUT_MS || 270_000));
   try {
     const response = await fetch(`${baseUrl}/responses`, {
       method: "POST",

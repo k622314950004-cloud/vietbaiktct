@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { scanTrendingTopics } from "@/lib/ai/trend-discovery";
 
 export const runtime = "nodejs";
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {

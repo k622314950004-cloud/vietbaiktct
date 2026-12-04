@@ -3,7 +3,7 @@ import { discoverSources } from "@/lib/ai/source-discovery";
 import type { SourceDiscoveryRequest } from "@/lib/ai/types";
 
 export const runtime = "nodejs";
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 function isRequest(value: unknown): value is SourceDiscoveryRequest {
   if (!value || typeof value !== "object") return false;

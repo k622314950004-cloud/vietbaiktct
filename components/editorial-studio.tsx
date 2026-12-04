@@ -48,6 +48,7 @@ import type {
 import { StrategyRoom } from "@/components/strategy-room";
 import { SourceDiscoveryModal } from "@/components/source-discovery-modal";
 import { TrendingTopicsModal } from "@/components/trending-topics-modal";
+import { fetchJson } from "@/lib/client/fetch-json";
 
 type RunState = "idle" | "planning" | "running" | "done" | "error";
 type OriginalView = "outline" | "draft";
@@ -59,6 +60,8 @@ type ProviderStatus = {
   reviewModel: string;
   reasoningEffort: string;
   responseStorage: boolean;
+  requestTimeoutMs?: number;
+  functionMaxDurationSeconds?: number;
   sourceDiscovery?: { enabled: boolean; model: string | null };
 };
 
@@ -119,13 +122,11 @@ function hasReadableSource(sources: SourceInput[]) {
 }
 
 async function generateDraft(payload: GenerateRequest): Promise<GenerateResponse> {
-  const response = await fetch("/api/generate", {
+  const { response, data } = await fetchJson<GenerateResponse>("/api/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-
-  const data = (await response.json()) as GenerateResponse | { error?: string };
 
   if (!response.ok || !("title" in data)) {
     throw new Error("error" in data && data.error ? data.error : "Không thể tạo bản thảo.");
@@ -135,13 +136,12 @@ async function generateDraft(payload: GenerateRequest): Promise<GenerateResponse
 }
 
 async function planStrategy(payload: GenerateRequest): Promise<EditorialPlan> {
-  const response = await fetch("/api/plan", {
+  const { response, data } = await fetchJson<EditorialPlan>("/api/plan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
 
-  const data = (await response.json()) as EditorialPlan | { error?: string };
   if (!response.ok || !("formatOptions" in data)) {
     throw new Error("error" in data && data.error ? data.error : "Không thể đề xuất chiến lược.");
   }
@@ -195,6 +195,8 @@ export function EditorialStudio() {
     reviewModel: "Mock provider",
     reasoningEffort: "n/a",
     responseStorage: false,
+    requestTimeoutMs: 270_000,
+    functionMaxDurationSeconds: 300,
     sourceDiscovery: { enabled: false, model: null },
   });
 
@@ -1409,6 +1411,7 @@ function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => 
           <div><span>AI_MODEL_DEFAULT</span><code>{status.model}</code></div>
           <div><span>REVIEW_MODEL</span><code>{status.reviewModel}</code></div>
           <div><span>REASONING</span><code>{status.reasoningEffort}</code></div>
+          <div><span>THỜI GIAN CHỜ</span><code>{Math.round((status.requestTimeoutMs || 270_000) / 1000)} giây</code></div>
           <div><span>AI_API_KEY</span><code>••••••••••••</code></div>
         </div>
         <div className="security-callout"><ShieldCheck size={20} /><div><strong>Nguyên tắc bảo mật</strong><span>Khóa API không bao giờ dùng tiền tố NEXT_PUBLIC và không được lưu trong localStorage.</span></div></div>

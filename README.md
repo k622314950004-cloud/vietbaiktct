@@ -38,7 +38,7 @@ AI_REVIEW_MODEL=gpt-5.6-sol
 AI_REASONING_EFFORT=xhigh
 AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=
-AI_TIMEOUT_MS=120000
+AI_TIMEOUT_MS=270000
 AI_MAX_OUTPUT_TOKENS=12000
 AI_WEB_SEARCH_ENABLED=true
 AI_DISCOVERY_MODEL=gpt-5.6-sol
@@ -49,6 +49,8 @@ TRENDING_CACHE_SECONDS=600
 MAX_INPUT_CHARS=100000
 MONTHLY_TOKEN_BUDGET=1000000
 ```
+
+`AI_TIMEOUT_MS=270000` cho phép model chờ tối đa 4 phút 30 giây. Các route AI được cấu hình `maxDuration=300` giây trên Vercel để chừa khoảng 30 giây cho việc phân tích JSON và trả phản hồi. Không nên đặt timeout nội bộ bằng hoặc vượt 300 giây trên Hobby plan.
 
 Radar xu hướng nằm tại `app/api/trends/scan/route.ts`; tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 

@@ -176,7 +176,7 @@ export async function discoverSources(request: SourceDiscoveryRequest): Promise<
   ].join("\n");
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), Number(process.env.AI_TIMEOUT_MS || 120_000));
+  const timeout = setTimeout(() => controller.abort(), Number(process.env.AI_TIMEOUT_MS || 270_000));
   try {
     const response = await fetch(`${baseUrl}/responses`, {
       method: "POST",

@@ -271,7 +271,7 @@ export class ResponsesAiProvider implements AiProvider {
     this.baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
     this.model = process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol";
     this.reasoningEffort = process.env.AI_REASONING_EFFORT || "xhigh";
-    this.timeoutMs = Number(process.env.AI_TIMEOUT_MS || 120_000);
+    this.timeoutMs = Number(process.env.AI_TIMEOUT_MS || 270_000);
     this.maxOutputTokens = Number(process.env.AI_MAX_OUTPUT_TOKENS || 12_000);
     if (!this.apiKey) throw new Error("AI_API_KEY chưa được cấu hình ở máy chủ.");
   }
@@ -341,6 +341,15 @@ export class ResponsesAiProvider implements AiProvider {
       }
 
       if (!response.ok) {
+        if (response.status === 408 || response.status === 504) {
+          throw new Error("MODEL_API_TIMEOUT: Gateway vượt quá thời gian phản hồi.");
+        }
+        if (response.status === 429) {
+          throw new Error("MODEL_API_RATE_LIMITED");
+        }
+        if (response.status === 502 || response.status === 503) {
+          throw new Error("MODEL_API_UNAVAILABLE");
+        }
         const error = isRecord(apiPayload.error) && typeof apiPayload.error.message === "string"
           ? apiPayload.error.message.slice(0, 500)
           : `HTTP ${response.status}`;

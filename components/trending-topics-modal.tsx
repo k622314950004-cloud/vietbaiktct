@@ -3,6 +3,7 @@
 import { Check, Clock3, ExternalLink, Flame, Globe2, LoaderCircle, Radar, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import type { EditorialMode, TrendingTopic, TrendScanResponse } from "@/lib/ai/types";
+import { fetchJson } from "@/lib/client/fetch-json";
 
 type Props = {
   initialMode: EditorialMode;
@@ -33,8 +34,7 @@ export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
     setResult(null);
     setSelectedId(null);
     try {
-      const response = await fetch("/api/trends/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit }) });
-      const data = await response.json() as TrendScanResponse | { error?: string };
+      const { response, data } = await fetchJson<TrendScanResponse>("/api/trends/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit }) });
       if (!response.ok || !("topics" in data)) throw new Error("error" in data && data.error ? data.error : "Không thể quét chủ đề.");
       setResult(data);
       setSelectedId(data.topics[0]?.id || null);
