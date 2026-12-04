@@ -22,7 +22,7 @@ const PRIMARY_DOMAINS = [
 const isRecord = (value: unknown): value is RecordValue =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-function canonicalizeUrl(raw: string) {
+export function canonicalizeUrl(raw: string) {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" || url.username || url.password) return null;
@@ -39,7 +39,7 @@ function canonicalizeUrl(raw: string) {
   }
 }
 
-function domainOf(url: string) {
+export function domainOf(url: string) {
   return new URL(url).hostname.replace(/^www\./, "");
 }
 
@@ -82,7 +82,7 @@ function scoreSource(domain: string, type: SourceCandidateType, publishedAt: str
   return { score: Math.min(98, score), reasons };
 }
 
-function usageFrom(payload: RecordValue, input: string, output: string) {
+export function usageFrom(payload: RecordValue, input: string, output: string) {
   const usage = isRecord(payload.usage) ? payload.usage : {};
   const inputTokens = typeof usage.input_tokens === "number" ? usage.input_tokens : Math.ceil(input.length / 3.5);
   const outputTokens = typeof usage.output_tokens === "number" ? usage.output_tokens : Math.ceil(output.length / 3.5);

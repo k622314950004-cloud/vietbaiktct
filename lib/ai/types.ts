@@ -128,6 +128,43 @@ export type SourceDiscoveryResponse = {
   };
 };
 
+export type TrendCitation = {
+  id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  domain: string;
+};
+
+export type TrendingTopic = {
+  id: string;
+  rank: number;
+  title: string;
+  category: string;
+  regions: string[];
+  summary: string;
+  whyItMatters: string;
+  vietnamAngle: string;
+  latestPublishedAt: string;
+  heatScore: number;
+  confidence: "high" | "medium";
+  citations: TrendCitation[];
+};
+
+export type TrendScanResponse = {
+  provider: "live";
+  window: { asOf: string; cutoffAt: string; hours: 12 };
+  topics: TrendingTopic[];
+  scannedCitationCount: number;
+  warnings: string[];
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimated: boolean;
+  };
+};
+
 export type SynthesisRequest = {
   mode: "synthesis";
   sources: SourceInput[];

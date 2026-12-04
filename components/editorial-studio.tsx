@@ -21,6 +21,7 @@ import {
   Newspaper,
   PenLine,
   Plus,
+  Radar,
   Save,
   Settings2,
   ShieldCheck,
@@ -39,12 +40,14 @@ import type {
   OriginalRequest,
   SourceInput,
   DiscoveredSource,
+  TrendingTopic,
   SynthesisRequest,
   SourceTreatment,
   WorkflowStage,
 } from "@/lib/ai/types";
 import { StrategyRoom } from "@/components/strategy-room";
 import { SourceDiscoveryModal } from "@/components/source-discovery-modal";
+import { TrendingTopicsModal } from "@/components/trending-topics-modal";
 
 type RunState = "idle" | "planning" | "running" | "done" | "error";
 type OriginalView = "outline" | "draft";
@@ -181,6 +184,7 @@ export function EditorialStudio() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
+  const [trendingOpen, setTrendingOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [providerStatus, setProviderStatus] = useState<ProviderStatus>({
@@ -397,6 +401,51 @@ export function EditorialStudio() {
     showNotice(`Đã thêm ${discovered.length} nguồn AI đề xuất vào brief`);
   };
 
+  const applyTrendingTopic = (trend: TrendingTopic, targetMode: EditorialMode) => {
+    setMode(targetMode);
+    if (targetMode === "synthesis") {
+      setSynthesisTitle(trend.title);
+      setSynthesisAngle(trend.vietnamAngle || trend.whyItMatters);
+      setSynthesisStage("brief");
+      setSynthesisPlan(null);
+      setSynthesisResult(null);
+      setSources((current) => {
+        const retained = current.filter((source) => source.content.trim() && !/^https?:\/\/\S+$/i.test(source.content.trim()));
+        const existing = new Set(retained.map((source) => source.content));
+        const additions: SourceInput[] = trend.citations
+          .filter((citation) => !existing.has(citation.url))
+          .slice(0, Math.max(0, 8 - retained.length))
+          .map((citation) => ({
+            id: `trend-${citation.id}`,
+            label: citation.title,
+            kind: "url",
+            content: citation.url,
+            origin: "discovery",
+            scope: citation.domain.endsWith(".vn") ? "vietnam" : "international",
+            publisher: citation.publisher,
+            sourceType: "news",
+            snippet: trend.summary,
+            reliabilityScore: trend.confidence === "high" ? 84 : 76,
+          }));
+        return [...retained, ...additions];
+      });
+    } else {
+      setOriginalTitle(trend.title);
+      setTopic(trend.title);
+      setThesis(trend.vietnamAngle || trend.whyItMatters);
+      setGeography(trend.regions.join(", ") || "Quốc tế và Việt Nam");
+      setPeriod("Diễn biến 12 giờ qua và triển vọng ngắn hạn");
+      setArticleType("Giải mã sự kiện");
+      setEvidenceNotes(trend.citations.map((citation) => `${citation.publisher}: ${citation.title} — ${citation.url}`).join("\n"));
+      setOriginalStage("brief");
+      setOriginalPlan(null);
+      setOriginalResult(null);
+    }
+    setTrendingOpen(false);
+    setError("");
+    showNotice(`Đã điền chủ đề #${trend.rank} vào brief`);
+  };
+
   const removeSource = (id: string) => {
     setSources((current) => current.filter((source) => source.id !== id));
   };
@@ -443,6 +492,7 @@ export function EditorialStudio() {
         setMode={setMode}
         history={history}
         onApi={() => setApiModalOpen(true)}
+        onTrending={() => setTrendingOpen(true)}
         apiLive={providerStatus.live && providerStatus.configured}
       />
 
@@ -459,6 +509,7 @@ export function EditorialStudio() {
           </div>
 
           <div className="header-actions">
+            <button className="button mobile-trending-button" type="button" onClick={() => setTrendingOpen(true)} aria-label="Quét chủ đề hot 12 giờ"><Radar size={16} /><span>Xu hướng 12h</span></button>
             <div className="system-status">
               <span className="status-dot" />
               <span>
@@ -627,6 +678,7 @@ export function EditorialStudio() {
           onImport={importDiscoveredSources}
         />
       )}
+      {trendingOpen && <TrendingTopicsModal initialMode={mode} onClose={() => setTrendingOpen(false)} onApply={applyTrendingTopic} />}
 
       {notice && (
         <div className="toast" role="status">
@@ -642,12 +694,14 @@ function AppSidebar({
   setMode,
   history,
   onApi,
+  onTrending,
   apiLive,
 }: {
   mode: EditorialMode;
   setMode: (mode: EditorialMode) => void;
   history: HistoryItem[];
   onApi: () => void;
+  onTrending: () => void;
   apiLive: boolean;
 }) {
   return (
@@ -656,6 +710,8 @@ function AppSidebar({
         <span className="sidebar-logo" aria-hidden="true">EI</span>
         <div><strong>Editorial AI</strong><small>VCCI workspace</small></div>
       </div>
+
+      <button className="sidebar-trending" type="button" onClick={onTrending} title="Quét chủ đề hot 12 giờ"><span><Radar size={18} /></span><div><strong>Xu hướng 12h</strong><small>Kinh tế · Chính trị quốc tế</small></div><b>LIVE</b></button>
 
       <nav className="workflow-nav" aria-label="Không gian viết bài">
         <p className="sidebar-label">Quy trình viết</p>

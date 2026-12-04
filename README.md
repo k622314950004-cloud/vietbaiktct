@@ -13,6 +13,8 @@ AI planner xếp hạng dạng bài, đề xuất tiêu đề, mức phân tích
 
 Trong workflow tổng hợp/biên dịch, nút **AI tự tìm nguồn phù hợp** dùng web search để cân bằng nguồn quốc tế và nguồn Việt Nam. Chỉ các URL có citation từ công cụ tìm kiếm mới được hiển thị; người dùng duyệt trước khi thêm. Kết quả tìm nguồn là metadata, không được coi là hệ thống đã đọc toàn văn.
 
+Nút **Xu hướng 12h** quét các tín hiệu kinh tế, thương mại và địa chính trị quốc tế mới nhất, gom nhiều nguồn cùng sự kiện và đề xuất tối đa 5 chủ đề. Mỗi chủ đề cần ít nhất hai domain trích dẫn độc lập trước khi được đưa vào danh sách; người dùng chọn rồi mới điền vào brief tổng hợp hoặc viết mới.
+
 Giao diện dùng mô hình writing workspace ba vùng: điều hướng và lịch sử bài ở bên trái, brief/editor ở trung tâm, AI trợ lý theo ngữ cảnh cùng thống kê usage ở bên phải. Trên tablet và mobile, các vùng phụ tự thu gọn để ưu tiên nội dung đang viết.
 
 ## Chạy tại máy
@@ -42,11 +44,13 @@ AI_WEB_SEARCH_ENABLED=true
 AI_DISCOVERY_MODEL=gpt-5.6-sol
 AI_DISCOVERY_REASONING_EFFORT=low
 AI_DISCOVERY_CONTEXT_SIZE=medium
+AI_TRENDING_CONTEXT_SIZE=high
+TRENDING_CACHE_SECONDS=600
 MAX_INPUT_CHARS=100000
 MONTHLY_TOKEN_BUDGET=1000000
 ```
 
-Luồng tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. Live provider nằm tại `lib/ai/responses-provider.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
+Radar xu hướng nằm tại `app/api/trends/scan/route.ts`; tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 
 ## Kiểm tra
 

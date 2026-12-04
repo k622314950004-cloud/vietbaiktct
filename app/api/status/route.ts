@@ -17,5 +17,10 @@ export function GET() {
       enabled: live && (process.env.AI_WEB_SEARCH_ENABLED || "true").toLowerCase() !== "false",
       model: live ? process.env.AI_DISCOVERY_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : null,
     },
+    trendingTopics: {
+      enabled: live && (process.env.AI_WEB_SEARCH_ENABLED || "true").toLowerCase() !== "false",
+      model: live ? process.env.AI_DISCOVERY_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : null,
+      windowHours: 12,
+    },
   });
 }
