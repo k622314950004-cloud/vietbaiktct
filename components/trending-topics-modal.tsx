@@ -2,14 +2,24 @@
 
 import { Check, Clock3, ExternalLink, Flame, Globe2, LoaderCircle, Radar, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useState } from "react";
-import type { EditorialMode, TrendingTopic, TrendScanResponse } from "@/lib/ai/types";
+import type { EditorialMode, TrendingTopic, TrendScanResponse, TrendWindowHours } from "@/lib/ai/types";
 import { fetchJson } from "@/lib/client/fetch-json";
 
 type Props = {
   initialMode: EditorialMode;
   onClose: () => void;
-  onApply: (topic: TrendingTopic, mode: EditorialMode) => void;
+  onApply: (topic: TrendingTopic, mode: EditorialMode, window: TrendScanResponse["window"]) => void;
 };
+
+const WINDOW_OPTIONS: Array<{ hours: TrendWindowHours; short: string; long: string }> = [
+  { hours: 12, short: "12h", long: "12 giờ" },
+  { hours: 168, short: "7 ngày", long: "7 ngày" },
+  { hours: 504, short: "21 ngày", long: "21 ngày" },
+];
+
+function windowLabel(hours: TrendWindowHours, form: "short" | "long" = "long") {
+  return WINDOW_OPTIONS.find((option) => option.hours === hours)?.[form] || `${hours} giờ`;
+}
 
 function localTime(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value));
@@ -17,16 +27,35 @@ function localTime(value: string) {
 
 function ageLabel(value: string) {
   const hours = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 3_600_000));
-  return hours < 1 ? "Vừa cập nhật" : `${hours} giờ trước`;
+  if (hours < 1) return "Vừa cập nhật";
+  if (hours < 48) return `${hours} giờ trước`;
+  return `${Math.max(2, Math.round(hours / 24))} ngày trước`;
 }
 
 export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
   const [limit, setLimit] = useState(5);
+  const [windowHours, setWindowHours] = useState<TrendWindowHours>(12);
   const [mode, setMode] = useState<EditorialMode>(initialMode);
   const [state, setState] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [result, setResult] = useState<TrendScanResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  const changeWindow = (value: TrendWindowHours) => {
+    setWindowHours(value);
+    setState("idle");
+    setResult(null);
+    setSelectedId(null);
+    setError("");
+  };
+
+  const changeLimit = (value: number) => {
+    setLimit(value);
+    setState("idle");
+    setResult(null);
+    setSelectedId(null);
+    setError("");
+  };
 
   const scan = async () => {
     setState("scanning");
@@ -34,7 +63,7 @@ export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
     setResult(null);
     setSelectedId(null);
     try {
-      const { response, data } = await fetchJson<TrendScanResponse>("/api/trends/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit }) });
+      const { response, data } = await fetchJson<TrendScanResponse>("/api/trends/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit, windowHours }) });
       if (!response.ok || !("topics" in data)) throw new Error("error" in data && data.error ? data.error : "Không thể quét chủ đề.");
       setResult(data);
       setSelectedId(data.topics[0]?.id || null);
@@ -51,24 +80,25 @@ export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
     <div className="trend-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="trend-modal" role="dialog" aria-modal="true" aria-labelledby="trend-title">
         <header className="trend-header">
-          <div className="trend-heading"><span><Radar size={21} /></span><div><p>Live intelligence radar</p><h2 id="trend-title">Chủ đề kinh tế–chính trị quốc tế hot 12h</h2></div></div>
+          <div className="trend-heading"><span><Radar size={21} /></span><div><p>Live intelligence radar</p><h2 id="trend-title">Chủ đề kinh tế–chính trị quốc tế · {windowLabel(windowHours, "short")}</h2></div></div>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng"><X size={18} /></button>
         </header>
 
         <div className="trend-controls">
-          <div><span>Số chủ đề đề xuất</span><div className="trend-limit">{[1,2,3,4,5].map((value) => <button key={value} type="button" className={limit === value ? "active" : ""} onClick={() => setLimit(value)}>{value}</button>)}</div></div>
+          <div className="trend-control-group"><span>Khoảng thời gian</span><div className="trend-window-options" role="group" aria-label="Khoảng thời gian quét">{WINDOW_OPTIONS.map((option) => <button key={option.hours} type="button" className={windowHours === option.hours ? "active" : ""} aria-pressed={windowHours === option.hours} disabled={state === "scanning"} onClick={() => changeWindow(option.hours)}>{option.short}</button>)}</div></div>
+          <div className="trend-control-group"><span>Số chủ đề đề xuất</span><div className="trend-limit" role="group" aria-label="Số chủ đề đề xuất">{[1,2,3,4,5].map((value) => <button key={value} type="button" className={limit === value ? "active" : ""} aria-pressed={limit === value} disabled={state === "scanning"} onClick={() => changeLimit(value)}>{value}</button>)}</div></div>
           <div className="trend-focus"><span>Kinh tế vĩ mô</span><span>Thương mại</span><span>Thuế quan</span><span>Địa chính trị</span><span>Chuỗi cung ứng</span></div>
-          <button className="primary-cta compact" type="button" onClick={scan} disabled={state === "scanning"}>{state === "scanning" ? <LoaderCircle className="spin" size={16} /> : <Radar size={16} />}{state === "scanning" ? "Đang quét tin toàn cầu…" : "Quét chủ đề hot 12h"}</button>
+          <button className="primary-cta compact" type="button" onClick={scan} disabled={state === "scanning"}>{state === "scanning" ? <LoaderCircle className="spin" size={16} /> : <Radar size={16} />}{state === "scanning" ? "Đang quét tin toàn cầu…" : `Quét xu hướng ${windowLabel(windowHours, "short")}`}</button>
         </div>
 
-        {state === "idle" && <div className="trend-empty"><div><Globe2 size={30} /><Flame size={20} /></div><h3>Tìm tín hiệu mới nhất trước khi chọn đề tài</h3><p>Agent quét nguồn quốc tế, gom các bài cùng sự kiện và chỉ giữ chủ đề có ít nhất hai citation độc lập trong 12 giờ gần nhất.</p></div>}
-        {state === "scanning" && <div className="trend-loading"><div className="trend-radar"><Radar size={28} /><i /><i /></div><h3>Đang quét và xếp hạng tín hiệu</h3><ol><li className="done"><Check size={12} /> Quét kinh tế và thương mại quốc tế</li><li className="active"><LoaderCircle className="spin" size={12} /> Gom nguồn cùng một sự kiện</li><li>Kiểm tra cửa sổ 12 giờ</li><li>Xếp hạng mức đáng viết cho VCCI</li></ol></div>}
+        {state === "idle" && <div className="trend-empty"><div><Globe2 size={30} /><Flame size={20} /></div><h3>Tìm tín hiệu mới nhất trước khi chọn đề tài</h3><p>Agent tìm các chủ đề được báo cáo trong {windowLabel(windowHours)} gần nhất và chỉ giữ kết quả có ít nhất hai citation độc lập. Hãy mở nguồn để kiểm tra thời điểm xuất bản trước khi dùng.</p></div>}
+        {state === "scanning" && <div className="trend-loading"><div className="trend-radar"><Radar size={28} /><i /><i /></div><h3>Đang quét và xếp hạng tín hiệu</h3><ol><li className="done"><Check size={12} /> Quét kinh tế và thương mại quốc tế</li><li className="active"><LoaderCircle className="spin" size={12} /> Gom nguồn cùng một sự kiện</li><li>Kiểm tra cửa sổ {windowLabel(windowHours)}</li><li>Xếp hạng mức đáng viết cho VCCI</li></ol></div>}
         {error && <div className="trend-error"><Flame size={18} /><div><strong>Radar chưa hoàn tất</strong><span>{error}</span></div><button type="button" onClick={scan}>Quét lại</button></div>}
 
         {state === "done" && result && (
           <div className="trend-results">
-            <div className="trend-window"><Clock3 size={14} /><span>{localTime(result.window.cutoffAt)} – {localTime(result.window.asOf)} (giờ Việt Nam)</span><b>{result.scannedCitationCount} citation đã quét</b></div>
-            {result.topics.length ? <div className="trend-topic-list">{result.topics.map((topic) => <TrendCard key={topic.id} topic={topic} selected={selectedId === topic.id} onSelect={() => setSelectedId(topic.id)} />)}</div> : <div className="trend-empty compact"><h3>Chưa có chủ đề đủ mạnh</h3><p>Không có sự kiện nào đồng thời đáp ứng cửa sổ 12 giờ và tối thiểu hai nguồn độc lập. Hãy quét lại sau.</p></div>}
+            <div className="trend-window"><Clock3 size={14} /><strong>{windowLabel(result.window.hours)}</strong><span>{localTime(result.window.cutoffAt)} – {localTime(result.window.asOf)} (giờ Việt Nam)</span><b>{result.scannedCitationCount} citation đã quét</b></div>
+            {result.topics.length ? <div className="trend-topic-list">{result.topics.map((topic) => <TrendCard key={topic.id} topic={topic} selected={selectedId === topic.id} onSelect={() => setSelectedId(topic.id)} />)}</div> : <div className="trend-empty compact"><h3>Chưa có chủ đề đủ mạnh</h3><p>Không có sự kiện nào đồng thời đáp ứng cửa sổ {windowLabel(result.window.hours)} và tối thiểu hai nguồn độc lập. Hãy quét lại sau.</p></div>}
             <div className="trend-warnings">{result.warnings.map((warning) => <p key={warning}><ShieldCheck size={12} /> {warning}</p>)}</div>
           </div>
         )}
@@ -76,7 +106,7 @@ export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
         <footer className="trend-footer">
           <div className="trend-mode"><span>Điền chủ đề vào:</span><button type="button" className={mode === "synthesis" ? "active" : ""} onClick={() => setMode("synthesis")}>Tổng hợp / biên dịch</button><button type="button" className={mode === "original" ? "active" : ""} onClick={() => setMode("original")}>Viết mới hoàn toàn</button></div>
           <button type="button" className="button button-quiet" onClick={onClose}>Hủy</button>
-          <button type="button" className="primary-cta compact" disabled={!selected} onClick={() => selected && onApply(selected, mode)}><Sparkles size={16} /> Chọn chủ đề này</button>
+          <button type="button" className="primary-cta compact" disabled={!selected || !result} onClick={() => selected && result && onApply(selected, mode, result.window)}><Sparkles size={16} /> Chọn chủ đề này</button>
         </footer>
       </section>
     </div>

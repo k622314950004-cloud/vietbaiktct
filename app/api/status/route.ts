@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { TREND_WINDOW_HOURS } from "@/lib/ai/types";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export function GET() {
       enabled: live && (process.env.AI_WEB_SEARCH_ENABLED || "true").toLowerCase() !== "false",
       model: live ? process.env.AI_DISCOVERY_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : null,
       windowHours: 12,
+      defaultWindowHours: 12,
+      supportedWindowHours: TREND_WINDOW_HOURS,
     },
     htmlTemplate: {
       configured: true,

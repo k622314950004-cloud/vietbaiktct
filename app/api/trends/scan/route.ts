@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { scanTrendingTopics } from "@/lib/ai/trend-discovery";
+import { isTrendWindowHours } from "@/lib/ai/types";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
@@ -9,10 +10,12 @@ export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "trend-scan", 10);
   if (limited) return limited;
   try {
-    const body = await request.json() as { limit?: unknown };
+    const body = await request.json() as { limit?: unknown; windowHours?: unknown };
     const limit = typeof body.limit === "number" ? body.limit : 5;
     if (!Number.isInteger(limit) || limit < 1 || limit > 5) return NextResponse.json({ error: "Số chủ đề phải từ 1 đến 5." }, { status: 400 });
-    return NextResponse.json(await scanTrendingTopics(limit));
+    const windowHours = body.windowHours === undefined ? 12 : body.windowHours;
+    if (!isTrendWindowHours(windowHours)) return NextResponse.json({ error: "Cửa sổ xu hướng phải là 12 giờ, 7 ngày hoặc 21 ngày." }, { status: 400 });
+    return NextResponse.json(await scanTrendingTopics(limit, windowHours));
   } catch (error) {
     const code = error instanceof Error ? error.message : "TREND_SCAN_FAILED";
     const status = code.includes("RATE_LIMITED") ? 429 : code.includes("NOT_CONFIGURED") || code.includes("DISABLED") || code.includes("UNSUPPORTED") ? 503 : code.includes("TIMEOUT") ? 504 : 500;

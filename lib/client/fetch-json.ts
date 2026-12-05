@@ -2,6 +2,8 @@ export type ApiErrorBody = {
   error?: string;
   code?: string;
   retryable?: boolean;
+  requestId?: string;
+  stage?: "research" | "writing" | "review" | "planning" | "request";
 };
 
 export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit) {

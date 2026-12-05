@@ -146,6 +146,13 @@ export type TrendCitation = {
   domain: string;
 };
 
+export const TREND_WINDOW_HOURS = [12, 168, 504] as const;
+export type TrendWindowHours = typeof TREND_WINDOW_HOURS[number];
+
+export function isTrendWindowHours(value: unknown): value is TrendWindowHours {
+  return typeof value === "number" && TREND_WINDOW_HOURS.includes(value as TrendWindowHours);
+}
+
 export type TrendingTopic = {
   id: string;
   rank: number;
@@ -163,7 +170,7 @@ export type TrendingTopic = {
 
 export type TrendScanResponse = {
   provider: "live";
-  window: { asOf: string; cutoffAt: string; hours: 12 };
+  window: { asOf: string; cutoffAt: string; hours: TrendWindowHours };
   topics: TrendingTopic[];
   scannedCitationCount: number;
   warnings: string[];

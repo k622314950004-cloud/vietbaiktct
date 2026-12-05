@@ -13,7 +13,7 @@ AI planner xếp hạng dạng bài, đề xuất tiêu đề, mức phân tích
 
 Trong workflow tổng hợp/biên dịch, nút **AI tự tìm nguồn phù hợp** dùng web search để cân bằng nguồn quốc tế và nguồn Việt Nam. Chỉ các URL có citation từ công cụ tìm kiếm mới được hiển thị; người dùng duyệt trước khi thêm. Kết quả tìm nguồn là metadata, không được coi là hệ thống đã đọc toàn văn.
 
-Nút **Xu hướng 12h** quét các tín hiệu kinh tế, thương mại và địa chính trị quốc tế mới nhất, gom nhiều nguồn cùng sự kiện và đề xuất tối đa 5 chủ đề. Mỗi chủ đề cần ít nhất hai domain trích dẫn độc lập trước khi được đưa vào danh sách; người dùng chọn rồi mới điền vào brief tổng hợp hoặc viết mới.
+Nút **Radar xu hướng** hỗ trợ ba cửa sổ 12 giờ, 7 ngày và 21 ngày để quét các tín hiệu kinh tế, thương mại và địa chính trị quốc tế, gom nhiều nguồn cùng sự kiện và đề xuất tối đa 5 chủ đề. Mỗi chủ đề cần ít nhất hai domain trích dẫn độc lập trước khi được đưa vào danh sách; người dùng chọn rồi mới điền vào brief tổng hợp hoặc viết mới.
 
 Cả hai workflow hỗ trợ APA 7, Harvard, Chicago Author–Date, IEEE, Vancouver và Chicago chú thích. Bài viết mới dùng research agent đa vòng: tự tìm nguồn quốc tế, nguồn Việt Nam và nguồn phản biện; không đặt hạn mức nguồn biên tập trên giao diện và dừng theo độ phủ/bão hòa. Các ngưỡng vòng và số nguồn trong env chỉ là guardrail vận hành để bảo vệ thời gian/chi phí.
 
@@ -43,6 +43,9 @@ AI_REVIEW_TEMPERATURE=0.3
 AI_REVIEW_TIMEOUT_MS=600000
 AI_REASONING_EFFORT=xhigh
 AI_PLAN_RETRY_REASONING_EFFORT=high
+AI_WRITER_RETRY_REASONING_EFFORT=high
+AI_WRITER_SOURCE_MAX=40
+AI_WRITER_RESEARCH_NOTES_CHARS=30000
 AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=
 AI_TIMEOUT_MS=270000
@@ -81,6 +84,8 @@ Tổng ngân sách lý thuyết là 270 giây, còn khoảng 30 giây cho việc
 Các endpoint AI có rate limit theo IP ở tầng ứng dụng để giảm nguy cơ lạm dụng khóa trên deployment công khai. Đây là lớp bảo vệ cơ bản theo từng instance; hệ thống sử dụng công khai dài hạn vẫn nên bổ sung đăng nhập hoặc rate limit lưu trữ tập trung.
 
 Khi chạy local, hệ thống dùng pipeline hai lượt: writer tạo bản thảo có citation marker, sau đó `AI_REVIEW_MODEL` hậu kiểm văn phong trên JSON trước khi render HTML. Guard phía server từ chối bản hậu kiểm nếu làm thay đổi số liệu, URL, mã nguồn hoặc cấu trúc section. Nếu lượt hậu kiểm lỗi, bản nháp lượt một vẫn được giữ nguyên.
+
+Research local có thể thu thập nhiều nguồn hơn số writer cần đọc trong một lần. `AI_WRITER_SOURCE_MAX` và `AI_WRITER_RESEARCH_NOTES_CHARS` chỉ thu gọn gói chuyển giao sang writer để tránh lỗi gateway; thống kê research vẫn phản ánh toàn bộ tập nguồn đã tìm. Trên local, lỗi gateway tạm thời ở lượt writer được thử lại một lần với `AI_WRITER_RETRY_REASONING_EFFORT`; Vercel không retry lượt writer để bảo toàn giới hạn 300 giây.
 
 Radar xu hướng nằm tại `app/api/trends/scan/route.ts`; tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 

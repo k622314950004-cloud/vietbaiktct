@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import type { TrendCitation, TrendingTopic, TrendScanResponse } from "./types";
+import type { TrendCitation, TrendingTopic, TrendScanResponse, TrendWindowHours } from "./types";
 import { canonicalizeUrl, domainOf, usageFrom } from "./source-discovery";
 
 type RecordValue = Record<string, unknown>;
 
-const trendCache = new Map<number, { expiresAt: number; value: TrendScanResponse }>();
+const trendCache = new Map<string, { expiresAt: number; value: TrendScanResponse }>();
 
 const isRecord = (value: unknown): value is RecordValue => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -36,16 +36,17 @@ function cleanText(value: string) {
     .trim();
 }
 
-function heatScore(latest: string, sourceCount: number, vietnamAngle: string) {
-  const ageHours = Math.max(0, (Date.now() - new Date(latest).getTime()) / 3_600_000);
-  const recency = Math.max(0, 35 - Math.round(ageHours * 2.5));
+function heatScore(latest: string, sourceCount: number, vietnamAngle: string, asOf: Date, windowHours: TrendWindowHours) {
+  const ageHours = Math.max(0, (asOf.getTime() - new Date(latest).getTime()) / 3_600_000);
+  const freshness = Math.max(0, Math.min(1, 1 - ageHours / windowHours));
+  const recency = Math.round(35 * freshness);
   const coverage = Math.min(25, 10 + sourceCount * 5);
   const authority = Math.min(20, 8 + sourceCount * 4);
   const relevance = /việt nam|vietnam|doanh nghiệp|asean/i.test(vietnamAngle) ? 20 : 12;
   return Math.min(100, recency + coverage + authority + relevance);
 }
 
-function extractTopics(payload: RecordValue, cutoff: Date, asOf: Date, limit: number) {
+function extractTopics(payload: RecordValue, cutoff: Date, asOf: Date, limit: number, windowHours: TrendWindowHours) {
   const output = Array.isArray(payload.output) ? payload.output : [];
   const topics: TrendingTopic[] = [];
   let scannedCitationCount = 0;
@@ -105,7 +106,7 @@ function extractTopics(payload: RecordValue, cutoff: Date, asOf: Date, limit: nu
           whyItMatters,
           vietnamAngle,
           latestPublishedAt,
-          heatScore: heatScore(latestPublishedAt, citations.length, vietnamAngle),
+          heatScore: heatScore(latestPublishedAt, citations.length, vietnamAngle, asOf, windowHours),
           confidence: citations.length >= 3 ? "high" : "medium",
           citations,
         });
@@ -123,8 +124,21 @@ function extractTopics(payload: RecordValue, cutoff: Date, asOf: Date, limit: nu
   };
 }
 
-export async function scanTrendingTopics(limit: number): Promise<TrendScanResponse> {
-  const cached = trendCache.get(limit);
+function windowLabel(windowHours: TrendWindowHours) {
+  if (windowHours === 12) return "12 giờ";
+  if (windowHours === 168) return "7 ngày";
+  return "21 ngày";
+}
+
+function windowFocus(windowHours: TrendWindowHours) {
+  if (windowHours === 12) return "Ưu tiên sự kiện mới, tin vừa công bố và cập nhật quan trọng có khả năng tạo tác động tức thời.";
+  if (windowHours === 168) return "Ưu tiên diễn biến đáng chú ý, chuỗi sự kiện đang nổi lên và thay đổi chính sách trong tuần qua.";
+  return "Ưu tiên xu hướng duy trì, bước ngoặt chính sách và câu chuyện đã tích lũy đủ bằng chứng để phân tích trong 21 ngày qua.";
+}
+
+export async function scanTrendingTopics(limit: number, windowHours: TrendWindowHours = 12): Promise<TrendScanResponse> {
+  const cacheKey = `${windowHours}:${limit}`;
+  const cached = trendCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   if ((process.env.AI_WEB_SEARCH_ENABLED || "true").toLowerCase() === "false") throw new Error("TREND_SCAN_DISABLED");
   const apiKey = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || "";
@@ -132,16 +146,18 @@ export async function scanTrendingTopics(limit: number): Promise<TrendScanRespon
   const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
   const model = process.env.AI_DISCOVERY_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol";
   const asOf = new Date();
-  const cutoff = new Date(asOf.getTime() - 12 * 3_600_000);
+  const cutoff = new Date(asOf.getTime() - windowHours * 3_600_000);
+  const selectedWindowLabel = windowLabel(windowHours);
   const input = [
     "Bạn là radar tin tức cho tạp chí kinh tế–chính trị quốc tế tại Việt Nam.",
     `Thời điểm quét UTC: ${asOf.toISOString()}. Chỉ chọn sự kiện được đăng hoặc có cập nhật quan trọng từ ${cutoff.toISOString()} trở đi.`,
     `Đề xuất tối đa ${limit} chủ đề đáng viết nhất; nếu không đủ bằng chứng thì trả ít hơn, không bịa đủ số lượng.`,
+    windowFocus(windowHours),
     "Quét các nhóm: kinh tế vĩ mô, thương mại/thuế quan, trừng phạt, chuỗi cung ứng, năng lượng, công nghệ chiến lược và địa chính trị có tác động kinh tế.",
     "Mỗi chủ đề phải có ít nhất 2 citation từ 2 domain độc lập. Ưu tiên nguồn sơ cấp, Reuters/AP/Bloomberg/FT và tổ chức quốc tế.",
     "Mỗi chủ đề viết đúng một dòng, không mở đầu/kết luận, theo mẫu:",
     "[TOPIC] | Tiêu đề sự kiện | Nhóm chủ đề | latestPublishedAt ISO-8601 | Khu vực, Khu vực | Tóm tắt 1 câu | Vì sao đáng viết 1 câu | Góc Việt Nam/doanh nghiệp 1 câu [citation 1] [citation 2]",
-    "Không dùng nguồn ngoài cửa sổ 12 giờ làm citation xác nhận. Không đưa URL không có citation web search.",
+    `Không dùng nguồn ngoài cửa sổ ${selectedWindowLabel} làm citation xác nhận. Không đưa URL không có citation web search.`,
   ].join("\n");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Number(process.env.AI_TIMEOUT_MS || 270_000));
@@ -168,7 +184,7 @@ export async function scanTrendingTopics(limit: number): Promise<TrendScanRespon
       if (response.status === 400 || response.status === 422) throw new Error("TREND_SCAN_UNSUPPORTED");
       throw new Error("TREND_SCAN_FAILED");
     }
-    const extracted = extractTopics(payload, cutoff, asOf, limit);
+    const extracted = extractTopics(payload, cutoff, asOf, limit, windowHours);
     const outputText = Array.isArray(payload.output)
       ? payload.output.flatMap((item) => isRecord(item) && Array.isArray(item.content) ? item.content : [])
         .filter(isRecord).map((item) => typeof item.text === "string" ? item.text : "").join("\n") : "";
@@ -176,17 +192,17 @@ export async function scanTrendingTopics(limit: number): Promise<TrendScanRespon
       "Hot score phản ánh độ mới, độ phủ nguồn và mức liên quan xuyên biên giới; không phải số lượt đọc mạng xã hội.",
       "Thời điểm xuất bản do công cụ tìm kiếm tổng hợp; hãy mở citation để kiểm tra trước khi xuất bản.",
     ];
-    if (!extracted.topics.length) warnings.push("Không có chủ đề nào đủ 2 nguồn độc lập và mốc thời gian hợp lệ trong cửa sổ 12 giờ.");
+    if (!extracted.topics.length) warnings.push(`Không có chủ đề nào đủ 2 nguồn độc lập và mốc thời gian hợp lệ trong cửa sổ ${selectedWindowLabel}.`);
     const result: TrendScanResponse = {
       provider: "live",
-      window: { asOf: asOf.toISOString(), cutoffAt: cutoff.toISOString(), hours: 12 },
+      window: { asOf: asOf.toISOString(), cutoffAt: cutoff.toISOString(), hours: windowHours },
       topics: extracted.topics,
       scannedCitationCount: extracted.scannedCitationCount,
       warnings,
       usage: usageFrom(payload, input, outputText),
     };
     const cacheSeconds = Math.max(60, Math.min(1800, Number(process.env.TRENDING_CACHE_SECONDS || 600)));
-    trendCache.set(limit, { expiresAt: Date.now() + cacheSeconds * 1000, value: result });
+    trendCache.set(cacheKey, { expiresAt: Date.now() + cacheSeconds * 1000, value: result });
     return result;
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw new Error("TREND_SCAN_TIMEOUT");

@@ -42,6 +42,7 @@ import type {
   SourceInput,
   DiscoveredSource,
   TrendingTopic,
+  TrendScanResponse,
   SynthesisRequest,
   SourceTreatment,
   WorkflowStage,
@@ -67,6 +68,7 @@ type ProviderStatus = {
   requestTimeoutMs?: number;
   functionMaxDurationSeconds?: number;
   sourceDiscovery?: { enabled: boolean; model: string | null };
+  originalResearch?: { enabled: boolean; model: string | null };
 };
 
 type SessionUsage = {
@@ -110,6 +112,11 @@ const CITATION_STYLES: Array<{ value: CitationStyle; label: string }> = [
 
 const SYNTHESIS_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
 const ORIGINAL_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
+const TREND_PERIODS: Record<TrendScanResponse["window"]["hours"], string> = {
+  12: "Diễn biến 12 giờ qua và triển vọng ngắn hạn",
+  168: "Diễn biến 7 ngày qua và triển vọng ngắn hạn",
+  504: "Diễn biến 21 ngày qua và triển vọng ngắn–trung hạn",
+};
 const STAGE_LABELS: Record<WorkflowStage, string> = {
   brief: "Yêu cầu đầu ra",
   strategy: "Chiến lược biên tập",
@@ -141,7 +148,9 @@ async function generateDraft(payload: GenerateRequest): Promise<GenerateResponse
   });
 
   if (!response.ok || !("title" in data)) {
-    throw new Error("error" in data && data.error ? data.error : "Không thể tạo bản thảo.");
+    const message = "error" in data && data.error ? data.error : "Không thể tạo bản thảo.";
+    const requestId = "requestId" in data ? data.requestId : undefined;
+    throw new Error(requestId && !message.includes(requestId) ? `${message} Mã yêu cầu: ${requestId}.` : message);
   }
 
   return data;
@@ -366,6 +375,16 @@ export function EditorialStudio() {
 
   const runOriginal = async () => {
     if (!originalPlan) return;
+    if (!providerStatus.configured) {
+      setOriginalState("error");
+      setError("Live API chưa được cấu hình trên máy chủ nên chưa thể tự nghiên cứu và viết bài mới.");
+      return;
+    }
+    if (providerStatus.originalResearch?.enabled === false) {
+      setOriginalState("error");
+      setError("Web search đang tắt trên máy chủ. Hãy bật AI_WEB_SEARCH_ENABLED để dùng chế độ viết mới.");
+      return;
+    }
     setOriginalState("running");
     setOriginalView("outline");
     setError("");
@@ -423,7 +442,7 @@ export function EditorialStudio() {
     showNotice(`Đã thêm ${discovered.length} nguồn AI đề xuất vào brief`);
   };
 
-  const applyTrendingTopic = (trend: TrendingTopic, targetMode: EditorialMode) => {
+  const applyTrendingTopic = (trend: TrendingTopic, targetMode: EditorialMode, trendWindow: TrendScanResponse["window"]) => {
     setMode(targetMode);
     if (targetMode === "synthesis") {
       setSynthesisTitle(trend.title);
@@ -456,16 +475,22 @@ export function EditorialStudio() {
       setTopic(trend.title);
       setThesis(trend.vietnamAngle || trend.whyItMatters);
       setGeography(trend.regions.join(", ") || "Quốc tế và Việt Nam");
-      setPeriod("Diễn biến 12 giờ qua và triển vọng ngắn hạn");
+      setPeriod(TREND_PERIODS[trendWindow.hours]);
       setArticleType("Giải mã sự kiện");
-      setEvidenceNotes(trend.citations.map((citation) => `${citation.publisher}: ${citation.title} — ${citation.url}`).join("\n"));
+      setEvidenceNotes([
+        "NGUỒN GỢI Ý BAN ĐẦU TỪ RADAR — KHÔNG GIỚI HẠN PHẠM VI NGHIÊN CỨU",
+        ...trend.citations.map((citation) => `${citation.publisher}: ${citation.title} — ${citation.url}`),
+        "Yêu cầu agent tiếp tục tìm nguồn quốc tế, nguồn Việt Nam và bằng chứng phản biện độc lập ngoài danh sách trên.",
+      ].join("\n"));
       setOriginalStage("brief");
       setOriginalPlan(null);
       setOriginalResult(null);
     }
     setTrendingOpen(false);
     setError("");
-    showNotice(`Đã điền chủ đề #${trend.rank} vào brief`);
+    showNotice(targetMode === "synthesis"
+      ? "Đã thêm URL gợi ý; hãy dán nội dung hoặc trích đoạn trước khi tổng hợp"
+      : "Đã điền chủ đề và nguồn hạt giống; AI sẽ tiếp tục tự tìm nguồn độc lập");
   };
 
   const removeSource = (id: string) => {
@@ -576,7 +601,7 @@ export function EditorialStudio() {
           </div>
 
           <div className="header-actions">
-            <button className="button mobile-trending-button" type="button" onClick={() => setTrendingOpen(true)} aria-label="Quét chủ đề hot 12 giờ"><Radar size={16} /><span>Xu hướng 12h</span></button>
+            <button className="button mobile-trending-button" type="button" onClick={() => setTrendingOpen(true)} aria-label="Quét chủ đề theo 12 giờ, 7 ngày hoặc 21 ngày"><Radar size={16} /><span>Xu hướng</span></button>
             <div className="system-status">
               <span className="status-dot" />
               <span>
@@ -782,7 +807,7 @@ function AppSidebar({
         <div><strong>Editorial AI</strong><small>VCCI workspace</small></div>
       </div>
 
-      <button className="sidebar-trending" type="button" onClick={onTrending} title="Quét chủ đề hot 12 giờ"><span><Radar size={18} /></span><div><strong>Xu hướng 12h</strong><small>Kinh tế · Chính trị quốc tế</small></div><b>LIVE</b></button>
+      <button className="sidebar-trending" type="button" onClick={onTrending} title="Quét chủ đề theo 12 giờ, 7 ngày hoặc 21 ngày"><span><Radar size={18} /></span><div><strong>Radar xu hướng</strong><small>12h · 7 ngày · 21 ngày</small></div><b>LIVE</b></button>
 
       <nav className="workflow-nav" aria-label="Không gian viết bài">
         <p className="sidebar-label">Quy trình viết</p>
@@ -1204,8 +1229,9 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
           </fieldset>
 
           <label>
-            <span>Dữ kiện hoặc yêu cầu bắt buộc</span>
-            <textarea rows={4} value={evidenceNotes} onChange={(event) => setEvidenceNotes(event.target.value)} placeholder="Số liệu cần dùng, tài liệu phải trích dẫn, quan điểm cần phản biện…" />
+            <span>Nguồn hạt giống, dữ kiện hoặc yêu cầu bắt buộc</span>
+            <textarea rows={4} value={evidenceNotes} onChange={(event) => setEvidenceNotes(event.target.value)} placeholder="Nguồn nên tham khảo, số liệu cần dùng, tài liệu phải trích dẫn, quan điểm cần phản biện…" />
+            <small className="field-hint">Các nguồn này là điểm xuất phát, không phải danh sách đóng. Agent vẫn tự tìm thêm nguồn quốc tế, nguồn trong nước và bằng chứng phản biện.</small>
           </label>
 
           <div className="two-fields">
@@ -1229,7 +1255,7 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
 
           <div className="quality-note">
             <BookOpenCheck size={18} />
-            <div><strong>AI tự nghiên cứu nguồn — không giới hạn cứng</strong><span>Agent tự tra nguồn quốc tế và Việt Nam theo từng luận điểm, dừng khi đủ độ phủ hoặc nguồn mới không còn bổ sung đáng kể. Mọi URL phải đến từ web-search citation.</span></div>
+            <div><strong>AI tự nghiên cứu mở rộng — không bị khóa vào nguồn đầu vào</strong><span>Agent dùng nguồn bạn cung cấp làm hạt giống, sau đó tự tra thêm nguồn quốc tế, Việt Nam và quan điểm trái chiều theo từng luận điểm; chỉ dừng khi đủ độ phủ hoặc nguồn mới không còn bổ sung đáng kể.</span></div>
           </div>
 
           <button className="primary-cta" type="button" onClick={onPlan} disabled={state === "planning" || !topic.trim()}>
