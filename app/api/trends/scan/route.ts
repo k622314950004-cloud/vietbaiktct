@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { scanTrendingTopics } from "@/lib/ai/trend-discovery";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "trend-scan", 10);
+  if (limited) return limited;
   try {
     const body = await request.json() as { limit?: unknown };
     const limit = typeof body.limit === "number" ? body.limit : 5;

@@ -112,6 +112,19 @@ export function applyCitationStyle(
   const modelNotes = new Map(modelCitations.map((citation) => [citation.id.toUpperCase(), citation.note]));
   const indexById = new Map(registry.map((source, index) => [source.id.toUpperCase(), index]));
   const markerPattern = /\[((?:S|R)\d+)(?:\s*,\s*((?:S|R)\d+))*\]/gi;
+  const referencedIds = new Set<string>();
+  const unknownIds = new Set<string>();
+  for (const section of sections) {
+    for (const marker of section.body.matchAll(markerPattern)) {
+      for (const idMatch of marker[0].matchAll(/(?:S|R)\d+/gi)) {
+        const id = idMatch[0].toUpperCase();
+        if (indexById.has(id)) referencedIds.add(id);
+        else unknownIds.add(id);
+      }
+    }
+  }
+  const usedRegistry = registry.filter((source) => referencedIds.has(source.id.toUpperCase()));
+  const usedIndexById = new Map(usedRegistry.map((source, index) => [source.id.toUpperCase(), index]));
 
   const styledSections = sections.map((section) => ({
     ...section,
@@ -119,15 +132,15 @@ export function applyCitationStyle(
       const ids = [...full.matchAll(/(?:S|R)\d+/gi)].map((match) => match[0].toUpperCase());
       const markers = ids
         .map((id) => {
-          const index = indexById.get(id);
-          return index === undefined ? null : inlineMarker(registry[index], index, style);
+          const index = usedIndexById.get(id);
+          return index === undefined ? null : inlineMarker(usedRegistry[index], index, style);
         })
         .filter((value): value is string => Boolean(value));
-      return markers.length ? [...new Set(markers)].join(style === "ieee" ? "" : "; ") : full;
+      return markers.length ? [...new Set(markers)].join(style === "ieee" ? "" : "; ") : "";
     }),
   }));
 
-  const citations: Citation[] = registry.map((source, index) => ({
+  const citations: Citation[] = usedRegistry.map((source, index) => ({
     id: source.id,
     label: source.title,
     note: modelNotes.get(source.id.toUpperCase()) || source.note,
@@ -138,5 +151,9 @@ export function applyCitationStyle(
     formatted: formatCitation(source, index, style),
   }));
 
-  return { sections: styledSections, citations };
+  const warnings = [
+    ...(unknownIds.size ? [`Đã loại citation ID không tồn tại: ${[...unknownIds].join(", ")}.`] : []),
+    ...(!citations.length && registry.length ? ["Bản thảo chưa gắn được citation inline vào nguồn đã khóa."] : []),
+  ];
+  return { sections: styledSections, citations, warnings };
 }

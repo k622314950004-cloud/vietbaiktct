@@ -42,6 +42,7 @@ AI_REVIEW_REASONING_EFFORT=low
 AI_REVIEW_TEMPERATURE=0.3
 AI_REVIEW_TIMEOUT_MS=600000
 AI_REASONING_EFFORT=xhigh
+AI_PLAN_RETRY_REASONING_EFFORT=high
 AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=
 AI_TIMEOUT_MS=270000
@@ -76,6 +77,8 @@ AI_EDITORIAL_REVIEW_ENABLED=true
 ```
 
 Tổng ngân sách lý thuyết là 275 giây, còn khoảng 25 giây cho việc phân tích JSON, định dạng citation và trả phản hồi.
+
+Các endpoint AI có rate limit theo IP ở tầng ứng dụng để giảm nguy cơ lạm dụng khóa trên deployment công khai. Đây là lớp bảo vệ cơ bản theo từng instance; hệ thống sử dụng công khai dài hạn vẫn nên bổ sung đăng nhập hoặc rate limit lưu trữ tập trung.
 
 Khi chạy local, hệ thống dùng pipeline hai lượt: writer tạo bản thảo có citation marker, sau đó `AI_REVIEW_MODEL` hậu kiểm văn phong trên JSON trước khi render HTML. Guard phía server từ chối bản hậu kiểm nếu làm thay đổi số liệu, URL, mã nguồn hoặc cấu trúc section. Nếu lượt hậu kiểm lỗi, bản nháp lượt một vẫn được giữ nguyên.
 

@@ -467,10 +467,11 @@ export class ResponsesAiProvider implements AiProvider {
   async plan(request: GenerateRequest): Promise<EditorialPlan> {
     const base = await this.fallback.plan(request);
     const allowedFormatIds = base.formatOptions.map((format) => format.id);
-    const result = await this.call({
+    const planCall = (reasoningEffort?: string) => this.call({
       name: "editorial_strategy",
       schema: PLAN_SCHEMA as unknown as Record<string, unknown>,
       validate: validatePlanEnhancement,
+      reasoningEffort,
       instructions: [
         "Bạn là AI planner cho một tạp chí tiếng Việt về kinh tế, thương mại và chính trị quốc tế.",
         "Phân tích brief và đề xuất chiến lược biên tập dựa trên bằng chứng.",
@@ -482,6 +483,39 @@ export class ResponsesAiProvider implements AiProvider {
       ].join("\n"),
       payload: safeRequestForModel(request),
     });
+
+    let result: Awaited<ReturnType<typeof planCall>>;
+    try {
+      result = await planCall();
+    } catch (firstError) {
+      const firstCode = firstError instanceof Error ? firstError.message.split(":", 1)[0] : "UNKNOWN";
+      if (firstCode === "INVALID_MODEL_OUTPUT") {
+        try {
+          result = await planCall(process.env.AI_PLAN_RETRY_REASONING_EFFORT || "high");
+        } catch (retryError) {
+          const retryCode = retryError instanceof Error ? retryError.message.split(":", 1)[0] : "UNKNOWN";
+          console.warn("[ai.plan] live planner failed after schema retry; using controlled fallback", { firstCode, retryCode });
+          return {
+            ...base,
+            id: `plan-fallback-${Date.now()}`,
+            missingInputs: [
+              "AI planner live trả dữ liệu chưa đúng cấu trúc sau hai lần thử; hệ thống đã dùng chiến lược nền an toàn để bạn có thể tiếp tục.",
+              ...base.missingInputs,
+            ],
+          };
+        }
+      } else {
+        console.warn("[ai.plan] live planner unavailable; using controlled fallback", { code: firstCode });
+        return {
+          ...base,
+          id: `plan-fallback-${Date.now()}`,
+          missingInputs: [
+            "AI planner live tạm thời không phản hồi; hệ thống đã dùng chiến lược nền an toàn. Bước nghiên cứu và viết bài vẫn có thể tiếp tục bằng AI live.",
+            ...base.missingInputs,
+          ],
+        };
+      }
+    }
 
     const recommendation = allowedFormatIds.includes(result.value.recommendedFormatId)
       ? result.value.recommendedFormatId
@@ -611,13 +645,8 @@ export class ResponsesAiProvider implements AiProvider {
 
   async generate(request: GenerateRequest): Promise<GenerateResponse> {
     let research: Awaited<ReturnType<typeof researchOriginalArticle>> | null = null;
-    let researchWarning: string | undefined;
     if (request.mode === "original" && request.autoResearch) {
-      try {
-        research = await researchOriginalArticle(request);
-      } catch {
-        researchWarning = "Nghiên cứu nguồn tự động chưa hoàn tất; writer tiếp tục từ brief và đánh dấu các điểm cần kiểm chứng.";
-      }
+      research = await researchOriginalArticle(request);
     }
     const registry = request.mode === "synthesis"
       ? registryFromSynthesisSources(request.sources)
@@ -679,7 +708,7 @@ export class ResponsesAiProvider implements AiProvider {
       warnings: [
         ...result.value.warnings,
         ...(reviewed.warning ? [reviewed.warning] : []),
-        ...(researchWarning ? [researchWarning] : []),
+        ...styled.warnings,
         ...(research ? [`AI đã tự nghiên cứu ${registry.length} nguồn; dừng khi ${research.stopReason === "coverage_satisfied" ? "hoàn tất các vòng nghiên cứu đã cấu hình với độ phủ bằng chứng" : research.stopReason === "saturation" ? "hai vòng liên tiếp không còn nguồn mới đáng kể" : "chạm guardrail an toàn vận hành"}.`] : []),
       ],
       review: reviewed.review,

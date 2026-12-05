@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { discoverSources } from "@/lib/ai/source-discovery";
 import type { SourceDiscoveryRequest } from "@/lib/ai/types";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -20,6 +21,8 @@ function isRequest(value: unknown): value is SourceDiscoveryRequest {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "source-discovery", 15);
+  if (limited) return limited;
   try {
     const body: unknown = await request.json();
     if (!isRequest(body)) return NextResponse.json({ error: "Yêu cầu tìm nguồn không hợp lệ." }, { status: 400 });

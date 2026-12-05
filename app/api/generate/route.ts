@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { getAiProvider } from "@/lib/ai/provider";
 import { isGenerateRequest } from "@/lib/ai/validation";
 import { aiErrorResponse } from "@/lib/ai/api-errors";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "generate", 8);
+  if (limited) return limited;
   try {
     const body: unknown = await request.json();
 

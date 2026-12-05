@@ -18,6 +18,16 @@ const escapeHtml = (value: string) => value
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&#039;");
 
+function safeHttpUrl(value?: string) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function inline(value: string) {
   return escapeHtml(value)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -155,17 +165,18 @@ function renderReferences(article: GenerateResponse, style: CitationStyle) {
   return article.citations.map((citation, index) => {
     const number = index + 1;
     const text = citation.formatted || [citation.publisher, citation.label, citation.publishedAt, citation.note].filter(Boolean).join(", ");
-    const link = citation.url
-      ? ` [Online]. Available: <a href="${escapeHtml(citation.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(citation.url)}</a>`
+    const safeUrl = safeHttpUrl(citation.url);
+    const link = safeUrl
+      ? ` [Online]. Available: <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeUrl)}</a>`
       : "";
     return `          <li id="ref-${number}"><span class="ieee-num">[${number}]</span><span class="ieee-text">${inline(text)}${link}</span></li>`;
   }).join("\n");
 }
 
 function renderRelated(article: GenerateResponse) {
-  const linked = article.citations.filter((citation) => citation.url).slice(0, 3);
+  const linked = article.citations.filter((citation) => safeHttpUrl(citation.url)).slice(0, 3);
   if (!linked.length) return "          <li><span class=\"related-source\">Chưa có nguồn trực tuyến được đính kèm.</span></li>";
-  return linked.map((citation) => `          <li><a href="${escapeHtml(citation.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(citation.label)}</a><span class="related-source">${escapeHtml(citation.publisher || "Nguồn tham khảo")}</span></li>`).join("\n");
+  return linked.map((citation) => `          <li><a href="${escapeHtml(safeHttpUrl(citation.url) || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(citation.label)}</a><span class="related-source">${escapeHtml(citation.publisher || "Nguồn tham khảo")}</span></li>`).join("\n");
 }
 
 function estimateReadMinutes(article: GenerateResponse) {

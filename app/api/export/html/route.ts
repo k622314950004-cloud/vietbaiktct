@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { NextResponse } from "next/server";
 import { renderArticleHtml, type ArticleHtmlExportInput } from "@/lib/article-template/render";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -9,7 +10,15 @@ function isInput(value: unknown): value is ArticleHtmlExportInput {
   if (!value || typeof value !== "object") return false;
   const input = value as Record<string, unknown>;
   const article = input.article as Record<string, unknown> | undefined;
-  return Boolean(article && typeof article.title === "string" && Array.isArray(article.sections) && Array.isArray(article.citations)) &&
+  const validCitations = Array.isArray(article?.citations) && article.citations.every((citation) => {
+    if (!citation || typeof citation !== "object") return false;
+    const item = citation as Record<string, unknown>;
+    if (typeof item.label !== "string" || typeof item.id !== "string") return false;
+    if (item.url === undefined) return true;
+    if (typeof item.url !== "string") return false;
+    try { const url = new URL(item.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; }
+  });
+  return Boolean(article && typeof article.title === "string" && Array.isArray(article.sections) && validCitations) &&
     typeof input.category === "string" && typeof input.author === "string" && typeof input.publishedAt === "string" &&
     Array.isArray(input.keywords) && input.keywords.every((item) => typeof item === "string") &&
     ["vcci_numeric", "ieee", "apa7", "chicago_author_date", "chicago-author-date", "harvard", "vancouver", "footnote"].includes(String(input.citationStyle));
@@ -20,6 +29,8 @@ function slug(value: string) {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "html-export", 30);
+  if (limited) return limited;
   try {
     const body: unknown = await request.json();
     if (!isInput(body)) return NextResponse.json({ error: "Dữ liệu xuất HTML không hợp lệ." }, { status: 400 });
