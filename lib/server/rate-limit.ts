@@ -24,6 +24,10 @@ export function enforceRateLimit(request: Request, bucket: string, max: number, 
 
   if (store.size > 2_000) {
     for (const [storedKey, value] of store) if (value.resetAt <= now) store.delete(storedKey);
+    if (store.size > 2_000) {
+      const overflow = [...store.entries()].sort((left, right) => left[1].resetAt - right[1].resetAt).slice(0, store.size - 2_000);
+      for (const [storedKey] of overflow) store.delete(storedKey);
+    }
   }
 
   if (entry.count <= max) return null;

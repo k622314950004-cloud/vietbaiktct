@@ -47,7 +47,7 @@ export function registryFromSynthesisSources(sources: SourceInput[]): CitationRe
   return sources
     .filter((source) => {
       const content = source.content.trim();
-      return content && !(source.kind === "url" && /^https?:\/\/\S+$/i.test(content));
+      return content && !/^https?:\/\/\S+$/i.test(content);
     })
     .map((source, index) => {
       const raw = source.content.trim();
@@ -67,25 +67,24 @@ export function registryFromSynthesisSources(sources: SourceInput[]): CitationRe
 export function formatCitation(source: CitationRegistrySource, index: number, style: CitationStyle) {
   const year = yearOf(source.publishedAt);
   const yearWithPeriod = year.endsWith(".") ? year : `${year}.`;
-  const url = source.url || "";
   const publisher = source.publisher || "Không rõ cơ quan";
   const title = source.title;
   switch (style) {
     case "vcci_numeric":
-      return `[${index + 1}] ${publisher}, “${title},” ${yearWithPeriod}${url ? ` ${url}` : ""}`;
+      return `[${index + 1}] ${publisher}, “${title},” ${yearWithPeriod}`;
     case "apa7":
-      return `${publisher}. (${year}). ${title}.${url ? ` ${url}` : ""}`;
+      return `${publisher}. (${year}). ${title}.`;
     case "harvard":
-      return `${publisher} (${year}) ‘${title}’.${url ? ` Available at: ${url}` : ""}`;
+      return `${publisher} (${year}) ‘${title}’.`;
     case "chicago-author-date":
     case "chicago_author_date":
-      return `${publisher}. ${yearWithPeriod} “${title}.”${url ? ` ${url}.` : ""}`;
+      return `${publisher}. ${yearWithPeriod} “${title}.”`;
     case "ieee":
-      return `[${index + 1}] ${publisher}, “${title},” ${yearWithPeriod}${url ? ` [Online]. Available: ${url}` : ""}`;
+      return `[${index + 1}] ${publisher}, “${title},” ${yearWithPeriod}`;
     case "vancouver":
-      return `${index + 1}. ${publisher}. ${title} [Internet]. ${yearWithPeriod}${url ? ` Available from: ${url}` : ""}`;
+      return `${index + 1}. ${publisher}. ${title} [Internet]. ${yearWithPeriod}`;
     case "footnote":
-      return `${index + 1}. ${publisher}, “${title},” ${year}${url ? `, ${url}` : ""}.`;
+      return `${index + 1}. ${publisher}, “${title},” ${year}.`;
   }
 }
 

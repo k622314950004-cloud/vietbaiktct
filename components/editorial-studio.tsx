@@ -129,7 +129,7 @@ function formatNumber(value: number) {
 function hasReadableSource(sources: SourceInput[]) {
   return sources.some((source) => {
     const content = source.content.trim();
-    return content && !(source.kind === "url" && /^https?:\/\/\S+$/i.test(content));
+    return content && !/^https?:\/\/\S+$/i.test(content);
   });
 }
 
@@ -1410,9 +1410,9 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
       {result.citations.length > 0 && (
         <aside className="citation-box">
           <h4><Link2 size={15} /> Tài liệu tham khảo · {CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle}</h4>
-          {result.citations.map((citation) => (
+          {result.citations.map((citation, index) => (
             <div key={citation.id} id={`citation-${citation.id}`}>
-              <span>[{citation.id}]</span>
+              <span>[{index + 1}]</span>
               <p>
                 {citation.url
                   ? <a href={citation.url} target="_blank" rel="noopener noreferrer"><strong>{citation.formatted || citation.label}</strong></a>
@@ -1547,7 +1547,7 @@ function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => 
 function articleToText(result: GenerateResponse) {
   const sections = result.sections.map((section) => `${section.heading}\n${section.body}`).join("\n\n");
   const citations = result.citations.length
-    ? `\n\nTÀI LIỆU THAM KHẢO (${CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle})\n${result.citations.map((item) => item.formatted || `[${item.id}] ${item.label}${item.url ? ` — ${item.url}` : ""}`).join("\n")}`
+    ? `\n\nTÀI LIỆU THAM KHẢO (${CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle})\n${result.citations.map((item) => `${item.formatted || `[${item.id}] ${item.label}`}${item.url ? ` — ${item.url}` : ""}`).join("\n")}`
     : "";
   const warnings = `\n\nLƯU Ý\n${result.warnings.map((warning) => `- ${warning}`).join("\n")}`;
   return `${result.title}\n\n${result.dek}\n\n${sections}${citations}${warnings}`;

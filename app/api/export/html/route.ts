@@ -18,7 +18,12 @@ function isInput(value: unknown): value is ArticleHtmlExportInput {
     if (typeof item.url !== "string") return false;
     try { const url = new URL(item.url); return url.protocol === "https:" || url.protocol === "http:"; } catch { return false; }
   });
-  return Boolean(article && typeof article.title === "string" && Array.isArray(article.sections) && validCitations) &&
+  const validSections = Array.isArray(article?.sections) && article.sections.length <= 20 && article.sections.every((section) => {
+    if (!section || typeof section !== "object") return false;
+    const item = section as Record<string, unknown>;
+    return typeof item.heading === "string" && item.heading.length <= 500 && typeof item.body === "string" && item.body.length <= 100_000;
+  });
+  return Boolean(article && typeof article.title === "string" && article.title.length <= 1_000 && validSections && validCitations) &&
     typeof input.category === "string" && typeof input.author === "string" && typeof input.publishedAt === "string" &&
     Array.isArray(input.keywords) && input.keywords.every((item) => typeof item === "string") &&
     ["vcci_numeric", "ieee", "apa7", "chicago_author_date", "chicago-author-date", "harvard", "vancouver", "footnote"].includes(String(input.citationStyle));
@@ -37,6 +42,12 @@ export async function POST(request: Request) {
     if (body.article.provider === "live" && body.article.review?.status !== "passed") {
       return NextResponse.json(
         { error: "Bản thảo live chưa vượt qua hậu kiểm văn phong. Hãy tạo lại bản thảo trước khi xuất HTML." },
+        { status: 409 },
+      );
+    }
+    if (body.article.provider === "live" && body.article.citations.length === 0) {
+      return NextResponse.json(
+        { error: "Bản thảo live chưa có citation hợp lệ nên chưa thể xuất HTML." },
         { status: 409 },
       );
     }
