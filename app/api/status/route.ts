@@ -27,6 +27,7 @@ export function GET() {
     originalResearch: {
       enabled: live && (process.env.AI_WEB_SEARCH_ENABLED || "true").toLowerCase() !== "false",
       model: live ? process.env.AI_DISCOVERY_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : null,
+      writerReasoningEffort: live ? process.env.AI_ORIGINAL_WRITER_REASONING_EFFORT || process.env.AI_REASONING_EFFORT || "xhigh" : "n/a",
       strategy: "adaptive",
       timeoutMs: Number(process.env.AI_ORIGINAL_RESEARCH_TIMEOUT_MS || process.env.AI_TIMEOUT_MS || 270_000),
       maxRounds: Number(process.env.AI_ORIGINAL_RESEARCH_MAX_ROUNDS || 6),

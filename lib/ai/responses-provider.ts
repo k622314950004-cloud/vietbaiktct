@@ -481,14 +481,17 @@ export class ResponsesAiProvider implements AiProvider {
         if (response.status === 413) {
           throw new Error(`MODEL_API_INPUT_TOO_LARGE: ${options.name}`);
         }
-        if (response.status === 500 || response.status === 502 || response.status === 503) {
-          throw new Error(`MODEL_API_UNAVAILABLE: ${options.name}`);
+        if (response.status >= 500) {
+          throw new Error(`MODEL_API_UNAVAILABLE: ${options.name}: HTTP ${response.status}`);
         }
         const error = isRecord(apiPayload.error) && typeof apiPayload.error.message === "string"
           ? apiPayload.error.message.slice(0, 500)
           : `HTTP ${response.status}`;
         if (/context|too large|maximum.*token|input.*limit|payload/i.test(error)) {
           throw new Error(`MODEL_API_INPUT_TOO_LARGE: ${options.name}`);
+        }
+        if (/timeout|timed out|time out|gateway|524/i.test(error)) {
+          throw new Error(`MODEL_API_TIMEOUT: ${options.name}: Gateway vượt quá thời gian phản hồi.`);
         }
         throw new Error(`MODEL_API_ERROR: ${options.name}: ${error}`);
       }
@@ -766,7 +769,10 @@ export class ResponsesAiProvider implements AiProvider {
 
     let result: Awaited<ReturnType<typeof writeArticle>>;
     try {
-      result = await writeArticle();
+      const originalWriterEffort = request.mode === "original"
+        ? process.env.AI_ORIGINAL_WRITER_REASONING_EFFORT
+        : undefined;
+      result = await writeArticle(originalWriterEffort);
     } catch (error) {
       const code = error instanceof Error ? error.message.split(":", 1)[0] : "UNKNOWN";
       const retryableGatewayError = ["MODEL_API_TIMEOUT", "MODEL_API_UNAVAILABLE", "MODEL_API_ERROR"].includes(code);

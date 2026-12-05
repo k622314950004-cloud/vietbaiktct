@@ -44,6 +44,7 @@ AI_REVIEW_TIMEOUT_MS=600000
 AI_REASONING_EFFORT=xhigh
 AI_PLAN_RETRY_REASONING_EFFORT=high
 AI_WRITER_RETRY_REASONING_EFFORT=high
+AI_ORIGINAL_WRITER_REASONING_EFFORT=
 AI_WRITER_SOURCE_MAX=40
 AI_WRITER_RESEARCH_NOTES_CHARS=30000
 AI_DISABLE_RESPONSE_STORAGE=true
@@ -77,6 +78,7 @@ AI_ORIGINAL_RESEARCH_SAFETY_MAX=20
 AI_REVIEW_TIMEOUT_MS=30000
 AI_REVIEW_REASONING_EFFORT=low
 AI_EDITORIAL_REVIEW_ENABLED=true
+AI_ORIGINAL_WRITER_REASONING_EFFORT=high
 ```
 
 Tổng ngân sách lý thuyết là 270 giây, còn khoảng 30 giây cho việc phân tích JSON, định dạng citation và trả phản hồi. Nếu hết ngân sách ở một vòng nghiên cứu sau khi đã thu được nguồn hợp lệ, hệ thống giữ phần nghiên cứu đã hoàn tất thay vì hủy toàn bộ bản thảo.
@@ -85,7 +87,7 @@ Các endpoint AI có rate limit theo IP ở tầng ứng dụng để giảm ngu
 
 Khi chạy local, hệ thống dùng pipeline hai lượt: writer tạo bản thảo có citation marker, sau đó `AI_REVIEW_MODEL` hậu kiểm văn phong trên JSON trước khi render HTML. Guard phía server từ chối bản hậu kiểm nếu làm thay đổi số liệu, URL, mã nguồn hoặc cấu trúc section. Nếu lượt hậu kiểm lỗi, bản nháp lượt một vẫn được giữ nguyên.
 
-Research local có thể thu thập nhiều nguồn hơn số writer cần đọc trong một lần. `AI_WRITER_SOURCE_MAX` và `AI_WRITER_RESEARCH_NOTES_CHARS` chỉ thu gọn gói chuyển giao sang writer để tránh lỗi gateway; thống kê research vẫn phản ánh toàn bộ tập nguồn đã tìm. Trên local, lỗi gateway tạm thời ở lượt writer được thử lại một lần với `AI_WRITER_RETRY_REASONING_EFFORT`; Vercel không retry lượt writer để bảo toàn giới hạn 300 giây.
+Research local có thể thu thập nhiều nguồn hơn số writer cần đọc trong một lần. `AI_WRITER_SOURCE_MAX` và `AI_WRITER_RESEARCH_NOTES_CHARS` chỉ thu gọn gói chuyển giao sang writer để tránh lỗi gateway; thống kê research vẫn phản ánh toàn bộ tập nguồn đã tìm. Trên local, để trống `AI_ORIGINAL_WRITER_REASONING_EFFORT` để writer kế thừa `xhigh`; lỗi gateway tạm thời được thử lại một lần với `AI_WRITER_RETRY_REASONING_EFFORT`. Vercel đặt writer bài mới ở `high` và không retry để bảo toàn giới hạn 300 giây.
 
 Radar xu hướng nằm tại `app/api/trends/scan/route.ts`; tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 
