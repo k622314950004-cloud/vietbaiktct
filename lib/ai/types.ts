@@ -17,6 +17,16 @@ export type SourceTreatment =
   | "selective_translation"
   | "evidence_extraction";
 
+export type CitationStyle =
+  | "vcci_numeric"
+  | "apa7"
+  | "harvard"
+  | "chicago_author_date"
+  | "chicago-author-date"
+  | "ieee"
+  | "vancouver"
+  | "footnote";
+
 export type EditorialFormatOption = {
   id: EditorialFormatId;
   name: string;
@@ -175,6 +185,7 @@ export type SynthesisRequest = {
   commentaryRatio: number;
   commentaryAspects: string[];
   sourceTreatment: SourceTreatment;
+  citationStyle: CitationStyle;
   targetLength: number;
   approvedPlan?: EditorialPlan;
 };
@@ -190,6 +201,8 @@ export type OriginalRequest = {
   articleType: string;
   lenses: string[];
   evidenceNotes: string;
+  citationStyle: CitationStyle;
+  autoResearch: true;
   targetLength: number;
   approvedPlan?: EditorialPlan;
 };
@@ -205,18 +218,30 @@ export type Citation = {
   id: string;
   label: string;
   note: string;
+  url?: string;
+  publisher?: string;
+  publishedAt?: string | null;
+  formatted?: string;
+  sourceType?: SourceCandidateType | "user_document";
 };
 
 export type GenerateResponse = {
   id: string;
   mode: EditorialMode;
   provider: "mock" | "live";
+  citationStyle: CitationStyle;
   title: string;
   dek: string;
   outline: string[];
   sections: ArticleSection[];
   citations: Citation[];
   warnings: string[];
+  review: {
+    status: "passed" | "skipped" | "failed";
+    model: string;
+    issuesFixed: string[];
+    note?: string;
+  };
   usage: {
     inputTokens: number;
     outputTokens: number;

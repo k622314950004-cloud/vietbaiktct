@@ -40,6 +40,7 @@ export function isGenerateRequest(value: unknown): value is GenerateRequest {
       isNumberInRange(value.commentaryRatio, 0, 60) &&
       isStringArray(value.commentaryAspects) &&
       ["full_translation", "selective_translation", "evidence_extraction"].includes(String(value.sourceTreatment)) &&
+      ["vcci_numeric", "apa7", "harvard", "chicago_author_date", "chicago-author-date", "ieee", "vancouver", "footnote"].includes(String(value.citationStyle)) &&
       isNumberInRange(value.targetLength, 500, 5_000)
     );
   }
@@ -55,6 +56,8 @@ export function isGenerateRequest(value: unknown): value is GenerateRequest {
       isString(value.articleType, 300) &&
       isStringArray(value.lenses) &&
       isString(value.evidenceNotes, 20_000) &&
+      ["vcci_numeric", "apa7", "harvard", "chicago_author_date", "chicago-author-date", "ieee", "vancouver", "footnote"].includes(String(value.citationStyle)) &&
+      value.autoResearch === true &&
       isNumberInRange(value.targetLength, 500, 5_000)
     );
   }

@@ -1040,6 +1040,46 @@ button:disabled {
   background: #faf7f1;
 }
 
+.result-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.review-status {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: #6f7687;
+  background: #f6f7fa;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.review-status.passed {
+  border-color: #b9e1cd;
+  color: #277354;
+  background: #eef9f3;
+}
+
+.review-status.failed {
+  border-color: #e9c7bf;
+  color: #9a4c39;
+  background: #fff3f0;
+}
+
+.review-status.skipped {
+  border-color: #e6d5aa;
+  color: #8a6a2f;
+  background: #fff8e9;
+}
+
 .result-toolbar h3 {
   margin: 0;
   font-family: var(--font-editorial), Georgia, serif;
@@ -3102,6 +3142,11 @@ button:disabled {
   .workspace-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .result-toolbar-actions {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .view-switcher,

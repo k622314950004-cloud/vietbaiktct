@@ -35,6 +35,7 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   EditorialPlan,
   EditorialMode,
+  CitationStyle,
   GenerateRequest,
   GenerateResponse,
   OriginalRequest,
@@ -58,6 +59,9 @@ type ProviderStatus = {
   configured: boolean;
   model: string;
   reviewModel: string;
+  reviewEnabled?: boolean;
+  reviewReasoningEffort?: string;
+  reviewPromptVersion?: string;
   reasoningEffort: string;
   responseStorage: boolean;
   requestTimeoutMs?: number;
@@ -95,6 +99,14 @@ const DEFAULT_SOURCES: SourceInput[] = [
 ];
 
 const LENSES = ["Kinh tế", "Thương mại", "Chính trị", "Doanh nghiệp", "Việt Nam"];
+const CITATION_STYLES: Array<{ value: CitationStyle; label: string }> = [
+  { value: "apa7", label: "APA 7" },
+  { value: "harvard", label: "Harvard" },
+  { value: "chicago-author-date", label: "Chicago Author–Date" },
+  { value: "ieee", label: "IEEE" },
+  { value: "vancouver", label: "Vancouver" },
+  { value: "footnote", label: "Chicago chú thích" },
+];
 
 const SYNTHESIS_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
 const ORIGINAL_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
@@ -157,6 +169,7 @@ export function EditorialStudio() {
   const [commentaryRatio, setCommentaryRatio] = useState(35);
   const [commentaryAspects, setCommentaryAspects] = useState<string[]>(["Hàm ý cho Việt Nam & ASEAN", "Thương mại, đầu tư & chuỗi cung ứng"]);
   const [sourceTreatment, setSourceTreatment] = useState<SourceTreatment>("selective_translation");
+  const [synthesisCitationStyle, setSynthesisCitationStyle] = useState<CitationStyle>("apa7");
   const [synthesisLength, setSynthesisLength] = useState(1400);
   const [synthesisAudience, setSynthesisAudience] = useState("Lãnh đạo doanh nghiệp và độc giả quan tâm kinh tế quốc tế");
   const [synthesisState, setSynthesisState] = useState<RunState>("idle");
@@ -174,6 +187,7 @@ export function EditorialStudio() {
   const [lenses, setLenses] = useState<string[]>(["Kinh tế", "Thương mại", "Việt Nam"]);
   const [evidenceNotes, setEvidenceNotes] = useState("");
   const [originalLength, setOriginalLength] = useState(1800);
+  const [originalCitationStyle, setOriginalCitationStyle] = useState<CitationStyle>("apa7");
   const [originalState, setOriginalState] = useState<RunState>("idle");
   const [originalResult, setOriginalResult] = useState<GenerateResponse | null>(null);
   const [originalView, setOriginalView] = useState<OriginalView>("outline");
@@ -193,6 +207,8 @@ export function EditorialStudio() {
     configured: true,
     model: "Mock provider",
     reviewModel: "Mock provider",
+    reviewEnabled: false,
+    reviewReasoningEffort: "n/a",
     reasoningEffort: "n/a",
     responseStorage: false,
     requestTimeoutMs: 270_000,
@@ -211,6 +227,7 @@ export function EditorialStudio() {
 
   const activeState = mode === "synthesis" ? synthesisState : originalState;
   const activeResult = mode === "synthesis" ? synthesisResult : originalResult;
+  const activePlan = mode === "synthesis" ? synthesisPlan : originalPlan;
   const activeStage = mode === "synthesis" ? synthesisStage : originalStage;
   const currentTitle = mode === "synthesis"
     ? synthesisPlan?.selectedTitle || synthesisTitle || "Bài tổng hợp mới"
@@ -267,6 +284,7 @@ export function EditorialStudio() {
     commentaryRatio: approvedPlan?.intensity ?? commentaryRatio,
     commentaryAspects: approvedPlan?.selectedAspects ?? commentaryAspects,
     sourceTreatment: approvedPlan?.sourceTreatment ?? sourceTreatment,
+    citationStyle: synthesisCitationStyle,
     targetLength: synthesisLength,
     approvedPlan,
   });
@@ -282,6 +300,8 @@ export function EditorialStudio() {
     articleType,
     lenses,
     evidenceNotes,
+    citationStyle: originalCitationStyle,
+    autoResearch: true,
     targetLength: originalLength,
     approvedPlan,
   });
@@ -460,31 +480,76 @@ export function EditorialStudio() {
     const draft = {
       mode,
       schemaVersion: 2,
-      synthesis: { sources, synthesisTitle, synthesisAngle, fidelity, commentaryRatio, commentaryAspects, sourceTreatment, synthesisLength, synthesisAudience, synthesisStage, synthesisPlan },
-      original: { originalTitle, topic, thesis, audience, geography, period, articleType, lenses, evidenceNotes, originalLength, originalStage, originalPlan },
+      synthesis: { sources, synthesisTitle, synthesisAngle, fidelity, commentaryRatio, commentaryAspects, sourceTreatment, synthesisCitationStyle, synthesisLength, synthesisAudience, synthesisStage, synthesisPlan },
+      original: { originalTitle, topic, thesis, audience, geography, period, articleType, lenses, evidenceNotes, originalCitationStyle, originalLength, originalStage, originalPlan },
       savedAt: new Date().toISOString(),
     };
     localStorage.setItem("editorial-intelligence-draft", JSON.stringify(draft));
     showNotice("Đã lưu bản nháp trên trình duyệt này");
   };
 
-  const copyResult = async () => {
-    if (!activeResult) return;
-    const text = articleToText(activeResult);
-    await navigator.clipboard.writeText(text);
-    showNotice("Đã sao chép bản thảo");
+  const requestMasterHtml = async () => {
+    if (!activeResult) throw new Error("Chưa có bản thảo để xuất HTML.");
+    const formatLabels: Record<string, string> = {
+      report_digest: "Lược giải báo cáo chuyên sâu",
+      multi_source_synthesis: "Tổng hợp phân tích đa nguồn",
+      debate_digest: "Đối chiếu tranh luận quốc tế",
+      annotated_policy_update: "Giải nghĩa cập nhật chính sách",
+      policy_analysis: "Phân tích chính sách quốc tế",
+      issue_explainer: "Giải mã sự kiện kinh tế–chính trị",
+      scenario_analysis: "Phân tích kịch bản quốc tế",
+      analytical_oped: "Bình luận kinh tế–chính trị quốc tế",
+    };
+    const response = await fetch("/api/export/html", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        article: activeResult,
+        category: activePlan ? formatLabels[activePlan.selectedFormatId] || "Phân tích Kinh tế–Chính trị Quốc tế" : "Phân tích Kinh tế–Chính trị Quốc tế",
+        author: "Ban Biên tập Kinh tế Quốc tế",
+        publishedAt: new Date().toISOString(),
+        keywords: activePlan?.selectedAspects?.length ? activePlan.selectedAspects : mode === "original" ? lenses : commentaryAspects,
+        citationStyle: activeResult.citationStyle,
+      }),
+    });
+    const raw = await response.text();
+    if (!response.ok) {
+      let errorMessage = "Không thể tạo HTML.";
+      try {
+        const body = JSON.parse(raw) as { error?: string };
+        errorMessage = body.error || errorMessage;
+      } catch { /* The route may return a non-JSON platform error. */ }
+      throw new Error(errorMessage);
+    }
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const filename = disposition.match(/filename="([^"]+)"/)?.[1] || "bai-viet.html";
+    return { html: raw, filename };
   };
 
-  const downloadResult = () => {
-    if (!activeResult) return;
-    const blob = new Blob([articleToText(activeResult)], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${activeResult.mode === "synthesis" ? "tong-hop-binh-luan" : "bai-viet-moi"}.txt`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    showNotice("Đã xuất bản thảo dạng văn bản");
+  const copyResult = async () => {
+    try {
+      const { html } = await requestMasterHtml();
+      await navigator.clipboard.writeText(html);
+      showNotice("Đã sao chép mã HTML hoàn chỉnh");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Không thể sao chép HTML.");
+    }
+  };
+
+  const downloadResult = async () => {
+    try {
+      const { html, filename } = await requestMasterHtml();
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      showNotice("Đã xuất bài theo master template HTML");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Không thể xuất HTML.");
+    }
   };
 
   return (
@@ -591,6 +656,8 @@ export function EditorialStudio() {
               setTargetLength={setSynthesisLength}
               audience={synthesisAudience}
               setAudience={setSynthesisAudience}
+              citationStyle={synthesisCitationStyle}
+              setCitationStyle={setSynthesisCitationStyle}
               state={synthesisState}
               result={synthesisResult}
               onPlan={requestSynthesisPlan}
@@ -625,6 +692,8 @@ export function EditorialStudio() {
               toggleLens={toggleLens}
               evidenceNotes={evidenceNotes}
               setEvidenceNotes={setEvidenceNotes}
+              citationStyle={originalCitationStyle}
+              setCitationStyle={setOriginalCitationStyle}
               targetLength={originalLength}
               setTargetLength={setOriginalLength}
               state={originalState}
@@ -649,10 +718,10 @@ export function EditorialStudio() {
             </div>
             <div className="footer-actions">
               <button className="button button-quiet" type="button" onClick={copyResult} disabled={!activeResult}>
-                <Copy size={15} /> Sao chép
+                <Copy size={15} /> Sao chép HTML
               </button>
               <button className="button button-outline" type="button" onClick={downloadResult} disabled={!activeResult}>
-                <Download size={15} /> Xuất bản thảo
+                <Download size={15} /> Xuất HTML
               </button>
             </div>
           </footer>
@@ -819,6 +888,8 @@ type SynthesisWorkspaceProps = {
   setTargetLength: (value: number) => void;
   audience: string;
   setAudience: (value: string) => void;
+  citationStyle: CitationStyle;
+  setCitationStyle: (value: CitationStyle) => void;
   state: RunState;
   result: GenerateResponse | null;
   onPlan: () => void;
@@ -844,6 +915,8 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
     setTargetLength,
     audience,
     setAudience,
+    citationStyle,
+    setCitationStyle,
     state,
     result,
     onPlan,
@@ -976,6 +1049,14 @@ function SynthesisWorkspace(props: SynthesisWorkspaceProps) {
             </label>
           </div>
 
+          <label>
+            <span>Kiểu trích dẫn</span>
+            <select value={citationStyle} onChange={(event) => setCitationStyle(event.target.value as CitationStyle)}>
+              {CITATION_STYLES.map((style) => <option key={style.value} value={style.value}>{style.label}</option>)}
+            </select>
+            <small className="field-hint">Áp dụng cho trích dẫn trong bài và danh mục tài liệu tham khảo.</small>
+          </label>
+
           <button className="primary-cta" type="button" onClick={onPlan} disabled={state === "planning"}>
             {state === "planning" ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
             {state === "planning" ? "AI đang phân tích brief…" : "Phân tích yêu cầu & đề xuất chiến lược"}
@@ -1015,6 +1096,8 @@ type OriginalWorkspaceProps = {
   toggleLens: (value: string) => void;
   evidenceNotes: string;
   setEvidenceNotes: (value: string) => void;
+  citationStyle: CitationStyle;
+  setCitationStyle: (value: CitationStyle) => void;
   targetLength: number;
   setTargetLength: (value: number) => void;
   state: RunState;
@@ -1045,6 +1128,8 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
     toggleLens,
     evidenceNotes,
     setEvidenceNotes,
+    citationStyle,
+    setCitationStyle,
     targetLength,
     setTargetLength,
     state,
@@ -1123,19 +1208,28 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
             <textarea rows={4} value={evidenceNotes} onChange={(event) => setEvidenceNotes(event.target.value)} placeholder="Số liệu cần dùng, tài liệu phải trích dẫn, quan điểm cần phản biện…" />
           </label>
 
-          <label>
-            <span>Độ dài mục tiêu</span>
-            <select value={targetLength} onChange={(event) => setTargetLength(Number(event.target.value))}>
-              <option value={1200}>1.200 từ — ngắn</option>
-              <option value={1800}>1.800 từ — tiêu chuẩn</option>
-              <option value={2500}>2.500 từ — chuyên sâu</option>
-            </select>
-            <small className="field-hint">≈ {Math.ceil(targetLength / 500)} trang A4 sau định dạng</small>
-          </label>
+          <div className="two-fields">
+            <label>
+              <span>Độ dài mục tiêu</span>
+              <select value={targetLength} onChange={(event) => setTargetLength(Number(event.target.value))}>
+                <option value={1200}>1.200 từ — ngắn</option>
+                <option value={1800}>1.800 từ — tiêu chuẩn</option>
+                <option value={2500}>2.500 từ — chuyên sâu</option>
+              </select>
+              <small className="field-hint">≈ {Math.ceil(targetLength / 500)} trang A4 sau định dạng</small>
+            </label>
+            <label>
+              <span>Kiểu trích dẫn</span>
+              <select value={citationStyle} onChange={(event) => setCitationStyle(event.target.value as CitationStyle)}>
+                {CITATION_STYLES.map((style) => <option key={style.value} value={style.value}>{style.label}</option>)}
+              </select>
+              <small className="field-hint">Có thể chọn APA, Harvard, Chicago hoặc kiểu đánh số.</small>
+            </label>
+          </div>
 
           <div className="quality-note">
             <BookOpenCheck size={18} />
-            <div><strong>Chuẩn đầu ra</strong><span>Có luận điểm, phản biện, hàm ý cho Việt Nam và checklist kiểm chứng.</span></div>
+            <div><strong>AI tự nghiên cứu nguồn — không giới hạn cứng</strong><span>Agent tự tra nguồn quốc tế và Việt Nam theo từng luận điểm, dừng khi đủ độ phủ hoặc nguồn mới không còn bổ sung đáng kể. Mọi URL phải đến từ web-search citation.</span></div>
           </div>
 
           <button className="primary-cta" type="button" onClick={onPlan} disabled={state === "planning" || !topic.trim()}>
@@ -1153,13 +1247,16 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
               <p className="eyebrow">Bản làm việc</p>
               <h3>{view === "outline" ? "Đề cương có thể biên tập" : "Bản thảo tạp chí"}</h3>
             </div>
-            <div className="view-switcher">
-              <button type="button" className={view === "outline" ? "active" : ""} onClick={() => setView("outline")}>
-                <LayoutList size={15} /> Đề cương
-              </button>
-              <button type="button" className={view === "draft" ? "active" : ""} onClick={() => setView("draft")}>
-                <FileText size={15} /> Bản thảo
-              </button>
+            <div className="result-toolbar-actions">
+              <ReviewStatusBadge result={result} />
+              <div className="view-switcher">
+                <button type="button" className={view === "outline" ? "active" : ""} onClick={() => setView("outline")}>
+                  <LayoutList size={15} /> Đề cương
+                </button>
+                <button type="button" className={view === "draft" ? "active" : ""} onClick={() => setView("draft")}>
+                  <FileText size={15} /> Bản thảo
+                </button>
+              </div>
             </div>
           </div>
           {view === "outline" ? (
@@ -1196,6 +1293,20 @@ function Panel({ icon, title, description, badge, children }: { icon: ReactNode;
   );
 }
 
+function ReviewStatusBadge({ result }: { result: GenerateResponse }) {
+  const label = result.review.status === "passed"
+    ? "Đã hậu kiểm văn phong"
+    : result.review.status === "failed"
+      ? "Hậu kiểm chưa hoàn tất"
+      : "Hậu kiểm bị bỏ qua";
+  return (
+    <span className={`review-status ${result.review.status}`} title={result.review.note || label}>
+      {result.review.status === "passed" ? <ShieldCheck size={13} /> : <CircleAlert size={13} />}
+      {label}
+    </span>
+  );
+}
+
 function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { state: RunState; result: GenerateResponse | null; mode: EditorialMode; emptyTitle: string; emptyDescription: string }) {
   if (state === "running" || state === "planning") {
     const planning = state === "planning";
@@ -1206,7 +1317,7 @@ function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { st
         <h3>{planning
           ? "Đang xếp hạng dạng bài và thiết kế chuỗi agent…"
           : mode === "synthesis" ? "Đọc nguồn, đối chiếu và dựng bình luận…" : "Xây góc tiếp cận và chuỗi luận điểm…"}</h3>
-        <p>{planning ? "Hệ thống chỉ đề xuất chiến lược; chưa bắt đầu viết nội dung." : "Số liệu hiển thị là mô phỏng. Hệ thống chưa gọi API AI trả phí."}</p>
+        <p>{planning ? "Hệ thống chỉ đề xuất chiến lược; chưa bắt đầu viết nội dung." : "Quá trình đọc nguồn, viết và hậu kiểm có thể mất vài phút."}</p>
       </section>
     );
   }
@@ -1216,10 +1327,13 @@ function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { st
       <section className="result-stage">
         <div className="result-toolbar">
           <div>
-            <p className="eyebrow">Bản thảo mô phỏng</p>
+            <p className="eyebrow">{result.provider === "live" ? "Bản thảo từ Live AI" : "Bản thảo mô phỏng"}</p>
             <h3>{mode === "synthesis" ? "Bản tổng hợp & bình luận" : "Bản thảo mới"}</h3>
           </div>
-          <span className="simulation-pill"><Sparkles size={14} /> {result.provider === "live" ? "Live AI" : "Mock AI"}</span>
+          <div className="result-toolbar-actions">
+            <ReviewStatusBadge result={result} />
+            <span className="simulation-pill"><Sparkles size={14} /> {result.provider === "live" ? "Live AI" : "Mock AI"}</span>
+          </div>
         </div>
         <ArticlePreview result={result} />
       </section>
@@ -1282,7 +1396,7 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
         <h2>{result.title}</h2>
         <p className="article-dek">{result.dek}</p>
         <div className="article-meta">
-          <span>Ban biên tập</span><span>•</span><span>Đọc khoảng {Math.max(4, Math.round(result.sections.reduce((sum, section) => sum + section.body.length, 0) / 850))} phút</span>
+          <span>Ban biên tập</span><span>•</span><span>Đọc khoảng {Math.max(4, Math.round(result.sections.reduce((sum, section) => sum + section.body.length, 0) / 850))} phút</span><span>•</span><span>{result.review.model}</span>
         </div>
       </header>
       <div className="article-body">
@@ -1295,9 +1409,17 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
       </div>
       {result.citations.length > 0 && (
         <aside className="citation-box">
-          <h4><Link2 size={15} /> Nguồn cần xác minh</h4>
+          <h4><Link2 size={15} /> Tài liệu tham khảo · {CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle}</h4>
           {result.citations.map((citation) => (
-            <div key={citation.id}><span>[{citation.id}]</span><p><strong>{citation.label}</strong><small>{citation.note}</small></p></div>
+            <div key={citation.id} id={`citation-${citation.id}`}>
+              <span>[{citation.id}]</span>
+              <p>
+                {citation.url
+                  ? <a href={citation.url} target="_blank" rel="noopener noreferrer"><strong>{citation.formatted || citation.label}</strong></a>
+                  : <strong>{citation.formatted || citation.label}</strong>}
+                <small>{citation.note}</small>
+              </p>
+            </div>
           ))}
         </aside>
       )}
@@ -1410,6 +1532,7 @@ function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => 
           <div><span>AI_PROVIDER</span><code>{status.provider}</code></div>
           <div><span>AI_MODEL_DEFAULT</span><code>{status.model}</code></div>
           <div><span>REVIEW_MODEL</span><code>{status.reviewModel}</code></div>
+          <div><span>HẬU KIỂM</span><code>{status.reviewEnabled ? `Bật · ${status.reviewReasoningEffort || "low"}` : "Tắt"}</code></div>
           <div><span>REASONING</span><code>{status.reasoningEffort}</code></div>
           <div><span>THỜI GIAN CHỜ</span><code>{Math.round((status.requestTimeoutMs || 270_000) / 1000)} giây</code></div>
           <div><span>AI_API_KEY</span><code>••••••••••••</code></div>
@@ -1424,7 +1547,7 @@ function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => 
 function articleToText(result: GenerateResponse) {
   const sections = result.sections.map((section) => `${section.heading}\n${section.body}`).join("\n\n");
   const citations = result.citations.length
-    ? `\n\nNGUỒN CẦN XÁC MINH\n${result.citations.map((item) => `[${item.id}] ${item.label} — ${item.note}`).join("\n")}`
+    ? `\n\nTÀI LIỆU THAM KHẢO (${CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle})\n${result.citations.map((item) => item.formatted || `[${item.id}] ${item.label}${item.url ? ` — ${item.url}` : ""}`).join("\n")}`
     : "";
   const warnings = `\n\nLƯU Ý\n${result.warnings.map((warning) => `- ${warning}`).join("\n")}`;
   return `${result.title}\n\n${result.dek}\n\n${sections}${citations}${warnings}`;

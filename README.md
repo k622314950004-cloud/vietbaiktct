@@ -15,6 +15,8 @@ Trong workflow tổng hợp/biên dịch, nút **AI tự tìm nguồn phù hợp
 
 Nút **Xu hướng 12h** quét các tín hiệu kinh tế, thương mại và địa chính trị quốc tế mới nhất, gom nhiều nguồn cùng sự kiện và đề xuất tối đa 5 chủ đề. Mỗi chủ đề cần ít nhất hai domain trích dẫn độc lập trước khi được đưa vào danh sách; người dùng chọn rồi mới điền vào brief tổng hợp hoặc viết mới.
 
+Cả hai workflow hỗ trợ APA 7, Harvard, Chicago Author–Date, IEEE, Vancouver và Chicago chú thích. Bài viết mới dùng research agent đa vòng: tự tìm nguồn quốc tế, nguồn Việt Nam và nguồn phản biện; không đặt hạn mức nguồn biên tập trên giao diện và dừng theo độ phủ/bão hòa. Các ngưỡng vòng và số nguồn trong env chỉ là guardrail vận hành để bảo vệ thời gian/chi phí.
+
 Giao diện dùng mô hình writing workspace ba vùng: điều hướng và lịch sử bài ở bên trái, brief/editor ở trung tâm, AI trợ lý theo ngữ cảnh cùng thống kê usage ở bên phải. Trên tablet và mobile, các vùng phụ tự thu gọn để ưu tiên nội dung đang viết.
 
 ## Chạy tại máy
@@ -35,6 +37,10 @@ AI_PROVIDER=responses
 AI_BASE_URL=https://modelapi.vn/v1
 AI_MODEL_DEFAULT=gpt-5.6-sol
 AI_REVIEW_MODEL=gpt-5.6-sol
+AI_EDITORIAL_REVIEW_ENABLED=true
+AI_REVIEW_REASONING_EFFORT=low
+AI_REVIEW_TEMPERATURE=0.3
+AI_REVIEW_TIMEOUT_MS=600000
 AI_REASONING_EFFORT=xhigh
 AI_DISABLE_RESPONSE_STORAGE=true
 AI_API_KEY=
@@ -44,15 +50,40 @@ AI_WEB_SEARCH_ENABLED=true
 AI_DISCOVERY_MODEL=gpt-5.6-sol
 AI_DISCOVERY_REASONING_EFFORT=low
 AI_DISCOVERY_CONTEXT_SIZE=medium
+AI_ORIGINAL_RESEARCH_MAX_ROUNDS=6
+AI_ORIGINAL_RESEARCH_SAFETY_MAX=80
+AI_ORIGINAL_RESEARCH_TIMEOUT_MS=300000
 AI_TRENDING_CONTEXT_SIZE=high
 TRENDING_CACHE_SECONDS=600
 MAX_INPUT_CHARS=100000
 MONTHLY_TOKEN_BUDGET=1000000
+# Optional local override; Vercel uses the bundled template when omitted.
+ARTICLE_MASTER_TEMPLATE_PATH=D:\path\to\master-template.html
 ```
 
-`AI_TIMEOUT_MS=270000` cho phép model chờ tối đa 4 phút 30 giây. Các route AI được cấu hình `maxDuration=300` giây trên Vercel để chừa khoảng 30 giây cho việc phân tích JSON và trả phản hồi. Không nên đặt timeout nội bộ bằng hoặc vượt 300 giây trên Hobby plan.
+`AI_TIMEOUT_MS=270000` phù hợp khi chạy local hoặc khi một route chỉ gọi một lượt model. Riêng `/api/generate` có thể chạy nối tiếp nghiên cứu, viết và hậu kiểm, vì vậy tổng ba ngân sách phải thấp hơn `maxDuration=300` giây trên Vercel Hobby.
+
+Cấu hình production khuyến nghị trên Vercel:
+
+```env
+AI_TIMEOUT_MS=170000
+AI_ORIGINAL_RESEARCH_TIMEOUT_MS=60000
+AI_ORIGINAL_RESEARCH_MAX_ROUNDS=2
+AI_ORIGINAL_RESEARCH_SAFETY_MAX=20
+AI_REVIEW_TIMEOUT_MS=45000
+AI_REVIEW_REASONING_EFFORT=low
+AI_EDITORIAL_REVIEW_ENABLED=true
+```
+
+Tổng ngân sách lý thuyết là 275 giây, còn khoảng 25 giây cho việc phân tích JSON, định dạng citation và trả phản hồi.
+
+Khi chạy local, hệ thống dùng pipeline hai lượt: writer tạo bản thảo có citation marker, sau đó `AI_REVIEW_MODEL` hậu kiểm văn phong trên JSON trước khi render HTML. Guard phía server từ chối bản hậu kiểm nếu làm thay đổi số liệu, URL, mã nguồn hoặc cấu trúc section. Nếu lượt hậu kiểm lỗi, bản nháp lượt một vẫn được giữ nguyên.
 
 Radar xu hướng nằm tại `app/api/trends/scan/route.ts`; tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
+
+## Xuất HTML theo master template
+
+Hệ thống đã đóng gói master template tại `lib/article-template/master-template.html` để dùng được trên Vercel. `ARTICLE_MASTER_TEMPLATE_PATH` chỉ là tùy chọn ghi đè khi chạy local. Route `app/api/export/html/route.ts` giữ nguyên CSS/JavaScript và chỉ thay các vùng nội dung được phép. Trong giao diện, `Sao chép HTML` trả mã HTML5 hoàn chỉnh và `Xuất HTML` tải file `.html`.
 
 ## Kiểm tra
 

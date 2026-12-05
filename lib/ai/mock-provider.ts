@@ -256,9 +256,10 @@ function synthesisResult(request: SynthesisRequest): Omit<GenerateResponse, "id"
   return {
     mode: "synthesis",
     provider: "mock",
-    title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, "Khi thương mại toàn cầu bước vào thời kỳ tái định tuyến chiến lược"),
+    citationStyle: request.citationStyle,
+    title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, "Thương mại toàn cầu đang đổi hướng ra sao?"),
     dek:
-      "Các điều chỉnh chính sách gần đây không chỉ làm thay đổi dòng hàng hóa, mà còn buộc doanh nghiệp Việt Nam đánh giá lại vị trí của mình trong chuỗi cung ứng khu vực.",
+      "Các điều chỉnh chính sách gần đây đang làm thay đổi dòng hàng hóa. Doanh nghiệp Việt Nam cần đánh giá lại vị trí của mình trong chuỗi cung ứng khu vực.",
     outline: [
       "Bối cảnh và tín hiệu chính từ các nguồn",
       "Những điểm đồng thuận và khác biệt",
@@ -274,7 +275,7 @@ function synthesisResult(request: SynthesisRequest): Omit<GenerateResponse, "id"
       {
         heading: "Bản dịch cần đi cùng ngữ cảnh",
         body:
-          "Điểm cần lưu ý không nằm ở từng biện pháp riêng lẻ mà ở hiệu ứng cộng hưởng của chúng. Với độc giả Việt Nam, các khái niệm và dữ kiện quốc tế cần được diễn giải trong bối cảnh năng lực sản xuất, tiêu chuẩn xuất xứ và dư địa điều chỉnh của doanh nghiệp trong nước.",
+          "Các biện pháp riêng lẻ đang tạo ra hiệu ứng cộng hưởng. Với độc giả Việt Nam, khái niệm và dữ kiện quốc tế cần được đặt trong bối cảnh năng lực sản xuất, tiêu chuẩn xuất xứ và dư địa điều chỉnh của doanh nghiệp trong nước.",
       },
       {
         heading: "Bình luận biên tập",
@@ -291,6 +292,12 @@ function synthesisResult(request: SynthesisRequest): Omit<GenerateResponse, "id"
       "Đây là nội dung mô phỏng, chưa sử dụng mô hình AI hoặc truy cập nguồn trực tuyến.",
       "Mọi dữ kiện, trích dẫn và mốc thời gian cần được kiểm chứng thủ công.",
     ],
+    review: {
+      status: "skipped",
+      model: "Mock provider",
+      issuesFixed: [],
+      note: "Chế độ mô phỏng không gọi hậu kiểm AI.",
+    },
   };
 }
 
@@ -304,6 +311,7 @@ function originalResult(request: OriginalRequest): Omit<GenerateResponse, "id" |
   return {
     mode: "original",
     provider: "mock",
+    citationStyle: request.citationStyle,
     title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, `${topic}: Từ tín hiệu chính sách đến lựa chọn chiến lược của Việt Nam`),
     dek:
       "Một bài phân tích mới cần nối ba lớp vấn đề: động lực quốc tế, cơ chế tác động và lựa chọn chính sách hoặc kinh doanh phù hợp với Việt Nam.",
@@ -316,7 +324,7 @@ function originalResult(request: OriginalRequest): Omit<GenerateResponse, "id" |
     ],
     sections: [
       {
-        heading: "Câu hỏi không còn là có thay đổi hay không",
+        heading: "Tốc độ và cơ chế của thay đổi",
         body:
           `Với chủ đề ${topic.toLowerCase()}, điều quan trọng là nhận diện tốc độ và cơ chế truyền dẫn của thay đổi. Các quyết định đầu tư, thương mại và công nghệ ngày càng chịu ảnh hưởng đồng thời từ mục tiêu tăng trưởng và cạnh tranh chiến lược.`,
       },
@@ -336,6 +344,12 @@ function originalResult(request: OriginalRequest): Omit<GenerateResponse, "id" |
       "Bản thảo mới hoàn toàn đang ở chế độ mô phỏng và chưa có nguồn kiểm chứng.",
       "Cần bổ sung số liệu, tài liệu gốc và phản biện chuyên gia trước khi xuất bản.",
     ],
+    review: {
+      status: "skipped",
+      model: "Mock provider",
+      issuesFixed: [],
+      note: "Chế độ mô phỏng không gọi hậu kiểm AI.",
+    },
   };
 }
 
