@@ -67,16 +67,16 @@ ARTICLE_MASTER_TEMPLATE_PATH=D:\path\to\master-template.html
 Cấu hình production khuyến nghị trên Vercel:
 
 ```env
-AI_TIMEOUT_MS=170000
-AI_ORIGINAL_RESEARCH_TIMEOUT_MS=60000
+AI_TIMEOUT_MS=150000
+AI_ORIGINAL_RESEARCH_TIMEOUT_MS=90000
 AI_ORIGINAL_RESEARCH_MAX_ROUNDS=2
 AI_ORIGINAL_RESEARCH_SAFETY_MAX=20
-AI_REVIEW_TIMEOUT_MS=45000
+AI_REVIEW_TIMEOUT_MS=30000
 AI_REVIEW_REASONING_EFFORT=low
 AI_EDITORIAL_REVIEW_ENABLED=true
 ```
 
-Tổng ngân sách lý thuyết là 275 giây, còn khoảng 25 giây cho việc phân tích JSON, định dạng citation và trả phản hồi.
+Tổng ngân sách lý thuyết là 270 giây, còn khoảng 30 giây cho việc phân tích JSON, định dạng citation và trả phản hồi. Nếu hết ngân sách ở một vòng nghiên cứu sau khi đã thu được nguồn hợp lệ, hệ thống giữ phần nghiên cứu đã hoàn tất thay vì hủy toàn bộ bản thảo.
 
 Các endpoint AI có rate limit theo IP ở tầng ứng dụng để giảm nguy cơ lạm dụng khóa trên deployment công khai. Đây là lớp bảo vệ cơ bản theo từng instance; hệ thống sử dụng công khai dài hạn vẫn nên bổ sung đăng nhập hoặc rate limit lưu trữ tập trung.
 

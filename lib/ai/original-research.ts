@@ -13,6 +13,8 @@ export type OriginalResearchResult = {
 
 const isRecord = (value: unknown): value is RecordValue => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+const isAbortError = (value: unknown) => value instanceof Error && value.name === "AbortError";
+
 function publisher(domain: string) {
   const known: Record<string, string> = {
     "wto.org": "WTO", "worldbank.org": "World Bank", "imf.org": "IMF", "oecd.org": "OECD",
@@ -151,6 +153,13 @@ export async function researchOriginalArticle(request: OriginalRequest): Promise
       try {
         payload = await executeRound(roundInput, "medium");
       } catch (error) {
+        if (isAbortError(error)) {
+          if (sourceMap.size) {
+            stopReason = "budget_guardrail";
+            break;
+          }
+          throw error;
+        }
         if (error instanceof Error && error.message === "ROUND_TIMEOUT") {
           try {
             payload = await executeRound(`${roundInput}\nGiảm phạm vi: chỉ giữ nguồn quan trọng nhất và trả lời thật ngắn.`, "low");

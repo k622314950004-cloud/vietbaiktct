@@ -6,7 +6,7 @@ export function aiErrorResponse(error: unknown, fallbackMessage: string) {
   if (message.startsWith("MODEL_API_TIMEOUT")) {
     return NextResponse.json(
       {
-        error: "Mô hình chưa phản hồi sau 4 phút 30 giây. Bạn có thể thử lại; hệ thống sẽ tiếp tục chờ lâu hơn trước đây.",
+        error: "Yêu cầu AI vượt quá thời gian chờ của bước hiện tại. Bạn có thể thử lại; các bước dài được cấp ngân sách riêng để tận dụng tối đa thời gian xử lý.",
         code: "MODEL_API_TIMEOUT",
         retryable: true,
       },
