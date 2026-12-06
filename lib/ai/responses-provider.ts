@@ -61,6 +61,16 @@ type ReviewedDraftPayload = ReviewableDraft & {
   reviewNotes: string[];
 };
 
+type PolicyHeaderPayload = {
+  title: string;
+  dek: string;
+  summaryBody: string;
+  warnings: string[];
+};
+
+type PolicySectionPayload = { body: string };
+type PolicyEventSectionPayload = PolicySectionPayload & { usedTheoryIds: string[] };
+
 const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -160,6 +170,57 @@ const REVIEW_SCHEMA = {
       },
     },
     reviewNotes: { type: "array", maxItems: 10, items: { type: "string" } },
+  },
+} as const;
+
+const REVIEW_SEGMENT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "dek", "sections", "reviewNotes"],
+  properties: {
+    title: { type: "string" },
+    dek: { type: "string" },
+    sections: {
+      type: "array",
+      minItems: 1,
+      maxItems: 1,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["heading", "body"],
+        properties: { heading: { type: "string" }, body: { type: "string" } },
+      },
+    },
+    reviewNotes: { type: "array", maxItems: 6, items: { type: "string" } },
+  },
+} as const;
+
+const POLICY_HEADER_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "dek", "summaryBody", "warnings"],
+  properties: {
+    title: { type: "string" },
+    dek: { type: "string" },
+    summaryBody: { type: "string" },
+    warnings: { type: "array", maxItems: 10, items: { type: "string" } },
+  },
+} as const;
+
+const POLICY_SECTION_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["body"],
+  properties: { body: { type: "string" } },
+} as const;
+
+const POLICY_EVENT_SECTION_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["body", "usedTheoryIds"],
+  properties: {
+    body: { type: "string" },
+    usedTheoryIds: { type: "array", minItems: 1, maxItems: 3, items: { type: "string" } },
   },
 } as const;
 
@@ -311,6 +372,28 @@ function validateReviewedDraft(value: unknown): ReviewedDraftPayload {
   return { title: value.title, dek: value.dek, sections, reviewNotes: value.reviewNotes };
 }
 
+function validatePolicyHeader(value: unknown): PolicyHeaderPayload {
+  if (!isRecord(value) || typeof value.title !== "string" || typeof value.dek !== "string" || typeof value.summaryBody !== "string" || !isStringArray(value.warnings)) {
+    throw new Error("INVALID_MODEL_OUTPUT: Phần tóm tắt báo cáo không đúng cấu trúc.");
+  }
+  return { title: value.title, dek: value.dek, summaryBody: value.summaryBody, warnings: value.warnings };
+}
+
+function validatePolicySection(value: unknown): PolicySectionPayload {
+  if (!isRecord(value) || typeof value.body !== "string" || value.body.trim().length < 80) {
+    throw new Error("INVALID_MODEL_OUTPUT: Phần báo cáo không có nội dung hợp lệ.");
+  }
+  return { body: value.body };
+}
+
+function validatePolicyEventSection(value: unknown): PolicyEventSectionPayload {
+  const section = validatePolicySection(value);
+  if (!isRecord(value) || !isStringArray(value.usedTheoryIds) || value.usedTheoryIds.length < 1 || value.usedTheoryIds.length > 3) {
+    throw new Error("INVALID_MODEL_OUTPUT: Phần sự kiện chưa khai báo khung lý thuyết đã sử dụng.");
+  }
+  return { ...section, usedTheoryIds: value.usedTheoryIds };
+}
+
 function safeRequestForModel(request: GenerateRequest) {
   const { approvedPlan, ...brief } = request;
   return {
@@ -377,7 +460,33 @@ function writerRegistry(registry: CitationRegistrySource[], mode: GenerateReques
 }
 
 function writerOutputTokens(targetLength: number, configuredMax: number, rescueMax = configuredMax) {
-  return Math.min(configuredMax, rescueMax, Math.max(3_000, Math.ceil(targetLength * 3)));
+  return Math.min(configuredMax, rescueMax, Math.max(8_000, Math.ceil(targetLength * 5)));
+}
+
+function aggregateUsage(results: Array<{ usage: ApiUsage }>): ApiUsage {
+  return {
+    inputTokens: results.reduce((total, item) => total + item.usage.inputTokens, 0),
+    outputTokens: results.reduce((total, item) => total + item.usage.outputTokens, 0),
+    totalTokens: results.reduce((total, item) => total + item.usage.totalTokens, 0),
+    estimated: results.some((item) => item.usage.estimated),
+  };
+}
+
+function citationsFromSections(sections: DraftPayload["sections"], sources: CitationRegistrySource[]): Citation[] {
+  const sourceById = new Map(sources.map((source) => [source.id.toUpperCase(), source]));
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const pattern = /\bR\d+\b/giu;
+  for (const match of sections.flatMap((section) => section.body.match(pattern) || [])) {
+    const id = match.toUpperCase();
+    if (seen.has(id) || !sourceById.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids.map((id) => {
+    const source = sourceById.get(id)!;
+    return { id, label: source.title, note: source.note };
+  });
 }
 
 export class ResponsesAiProvider implements AiProvider {
@@ -486,19 +595,22 @@ export class ResponsesAiProvider implements AiProvider {
       }
 
       const rawBody = await response.text();
-      let apiPayload: Record<string, unknown>;
+      let apiPayload: Record<string, unknown> = {};
       try {
         const parsed = JSON.parse(rawBody) as unknown;
         apiPayload = isRecord(parsed) ? parsed : {};
       } catch {
-        throw new Error(`MODEL_API_ERROR: ${options.name}: Gateway trả về dữ liệu không hợp lệ (${response.status}).`);
+        if (response.ok) throw new Error(`MODEL_API_ERROR: ${options.name}: Gateway trả về dữ liệu không hợp lệ (${response.status}).`);
       }
 
       if (!response.ok) {
+        const gatewayError = isRecord(apiPayload.error) ? apiPayload.error : {};
         console.warn("[ai.gateway.rejected]", {
           stage: options.name,
           httpStatus: response.status,
           responseId: typeof apiPayload.id === "string" ? apiPayload.id : undefined,
+          errorCode: typeof gatewayError.code === "string" ? gatewayError.code : undefined,
+          errorType: typeof gatewayError.type === "string" ? gatewayError.type : undefined,
         });
         if (response.status === 408 || response.status === 504 || response.status === 524) {
           throw new Error(`MODEL_API_TIMEOUT: ${options.name}: Gateway vượt quá thời gian phản hồi.`);
@@ -515,8 +627,8 @@ export class ResponsesAiProvider implements AiProvider {
         if (response.status >= 500) {
           throw new Error(`MODEL_API_UNAVAILABLE: ${options.name}: HTTP ${response.status}`);
         }
-        const error = isRecord(apiPayload.error) && typeof apiPayload.error.message === "string"
-          ? apiPayload.error.message.slice(0, 500)
+        const error = typeof gatewayError.message === "string"
+          ? gatewayError.message.slice(0, 500)
           : `HTTP ${response.status}`;
         if (/context|too large|maximum.*token|input.*limit|payload/i.test(error)) {
           throw new Error(`MODEL_API_INPUT_TOO_LARGE: ${options.name}`);
@@ -652,6 +764,94 @@ export class ResponsesAiProvider implements AiProvider {
       };
     }
 
+    if (reviewable.sections.length === 4) {
+      const reviewedSections: ReviewableDraft["sections"] = [];
+      const reviewResults: Array<{ usage: ApiUsage }> = [];
+      const reviewNotes: string[] = [];
+      const reverted: string[] = [];
+      let reviewedTitle = reviewable.title;
+      let reviewedDek = reviewable.dek;
+      try {
+        for (let index = 0; index < reviewable.sections.length; index += 1) {
+          const originalSection = reviewable.sections[index];
+          const segment = await this.call({
+            name: `editorial_review_section_${index + 1}`,
+            schema: REVIEW_SEGMENT_SCHEMA as unknown as Record<string, unknown>,
+            validate: validateReviewedDraft,
+            model: this.reviewModel,
+            reasoningEffort: this.reviewReasoningEffort,
+            timeoutMs: this.reviewTimeoutMs,
+            temperature: this.reviewTemperature,
+            maxOutputTokens: Math.min(this.maxOutputTokens, 8_000),
+            instructions: [
+              EDITORIAL_REVIEW_SYSTEM_PROMPT,
+              `Prompt version: ${EDITORIAL_PROMPT_VERSION}.`,
+              `Bạn chỉ hậu kiểm section ${index + 1}/4. Trả đúng một section, không thêm hoặc xóa section.`,
+              "Giữ nguyên cấu trúc Markdown, số hàng/cột bảng, nhãn a)–d), heading Sự kiện và mọi marker R.",
+              index === 0 ? "Có thể làm sạch title và dek theo hard constraints." : "Giữ nguyên title và dek; chỉ làm sạch section được giao.",
+            ].join("\n"),
+            payload: { title: reviewable.title, dek: reviewable.dek, sections: [originalSection] },
+          });
+          reviewResults.push(segment);
+          reviewNotes.push(...segment.value.reviewNotes);
+          const candidate = segment.value.sections[0];
+          const safeField = (before: string, after: string, label: string, min = 0.6, max = 1.5) => {
+            if (!preservesProtectedTokens(before, after) || !hasReasonableEditLength(before, after, min, max)) {
+              reverted.push(label);
+              return before;
+            }
+            return after;
+          };
+          if (index === 0) {
+            reviewedTitle = safeField(reviewable.title, segment.value.title, "tiêu đề", 0.5, 1.6);
+            reviewedDek = safeField(reviewable.dek, segment.value.dek, "mô tả phạm vi", 0.6, 1.5);
+          }
+          reviewedSections.push({
+            heading: safeField(originalSection.heading, candidate.heading, `tiêu đề mục ${index + 1}`, 0.7, 1.35),
+            body: safeField(originalSection.body, candidate.body, `nội dung mục ${index + 1}`, 0.75, 1.3),
+          });
+        }
+        const reviewed: ReviewableDraft = { title: reviewedTitle, dek: reviewedDek, sections: reviewedSections };
+        const guard = validateEditorialReview(reviewable, reviewed);
+        if (!guard.ok) {
+          return {
+            draft: reviewable,
+            usage: aggregateUsage(reviewResults),
+            review: { status: "skipped", model: this.reviewModel, issuesFixed: [], note: `Bỏ hậu kiểm phân đoạn: ${guard.reason}` },
+            warning: `Hậu kiểm phân đoạn bị bỏ qua để bảo toàn dữ kiện và citation: ${guard.reason}`,
+          };
+        }
+        const residualFlags = styleFlags(reviewed).filter((flag) => flag !== "Dấu gạch ngang dài");
+        if (residualFlags.length) {
+          return {
+            draft: reviewed,
+            usage: aggregateUsage(reviewResults),
+            review: { status: "skipped", model: this.reviewModel, issuesFixed: issuesFixed(reviewable, reviewed), note: `Còn dấu hiệu cần xử lý: ${residualFlags.join(", ")}.` },
+            warning: `Chưa mở khóa xuất HTML vì hậu kiểm còn phát hiện: ${residualFlags.join(", ")}.`,
+          };
+        }
+        return {
+          draft: reviewed,
+          usage: aggregateUsage(reviewResults),
+          review: {
+            status: "passed",
+            model: this.reviewModel,
+            issuesFixed: issuesFixed(reviewable, reviewed),
+            note: [reviewNotes.slice(0, 3).join(" "), reverted.length ? `Đã khôi phục ${reverted.join(", ")} để bảo toàn dữ kiện.` : ""].filter(Boolean).join(" ") || "Đã hoàn tất thẩm định phân đoạn.",
+          },
+        };
+      } catch (error) {
+        const code = error instanceof Error ? error.message.split(":", 1)[0] : "UNKNOWN";
+        console.warn("[ai.review] segmented review failed", { code, completedSections: reviewedSections.length });
+        return {
+          draft: reviewable,
+          usage: reviewResults.length ? aggregateUsage(reviewResults) : emptyUsage,
+          review: { status: "failed", model: this.reviewModel, issuesFixed: [], note: "Không thể hoàn tất thẩm định phân đoạn; giữ nguyên bản lượt một." },
+          warning: "Thẩm định phân đoạn chưa hoàn tất; bản lượt một được giữ nguyên.",
+        };
+      }
+    }
+
     try {
       const result = await this.call({
         name: "editorial_review",
@@ -724,7 +924,9 @@ export class ResponsesAiProvider implements AiProvider {
           ].filter(Boolean).join(" ") || "Đã hoàn tất hậu kiểm văn phong.",
         },
       };
-    } catch {
+    } catch (error) {
+      const code = error instanceof Error ? error.message.split(":", 1)[0] : "UNKNOWN";
+      console.warn("[ai.review] review failed", { code });
       return {
         draft: reviewable,
         usage: emptyUsage,
@@ -843,36 +1045,229 @@ export class ResponsesAiProvider implements AiProvider {
       "MODEL_API_INPUT_TOO_LARGE",
       "INVALID_MODEL_OUTPUT",
     ]);
+
+    const writeSegmentedPolicyReport = async () => {
+      const segmentSources = writerRegistry(registry, request.mode, 16);
+      const segmentSourceIds = new Set(segmentSources.map((source) => source.id));
+      const segmentIndependentIds = research?.independentSourceIds.filter((id) => segmentSourceIds.has(id)) || [];
+      const diversityTarget = citationDiversityTarget(request.targetLength, segmentSources.length);
+      const independentCitationTarget = research?.seedDomains.length
+        ? Math.min(diversityTarget, segmentIndependentIds.length)
+        : 0;
+      const sourceIds = segmentSources.map((source) => source.id);
+      const theoryIds = fullIpeContext?.selected.map((item) => item.card.id) || [];
+      const theoryIdSet = new Set<string>(theoryIds);
+      const sharedPayload = {
+        ...safeRequestForWriter(request),
+        research: research ? {
+          notes: compactResearchNotes(research.notes, 8_000),
+          stopReason: research.stopReason,
+          seedDomainCount: research.seedDomains.length,
+          independentSourceIds: segmentIndependentIds,
+        } : undefined,
+        ipeTheoryContext,
+        citableSources: segmentSources.map((source) => ({
+          id: source.id,
+          title: source.title,
+          publisher: source.publisher,
+          url: source.url,
+          note: source.note,
+        })),
+      };
+      console.info("[ai.generate] segmented writer prepared", {
+        researchSources: registry.length,
+        writerSources: segmentSources.length,
+        inputChars: JSON.stringify(sharedPayload).length,
+      });
+
+      const callSegment = async <T>(options: {
+        name: string;
+        schema: Record<string, unknown>;
+        validate: (value: unknown) => T;
+        instructions: string;
+        part: string;
+        maxOutputTokens: number;
+        extraPayload?: Record<string, unknown>;
+      }) => {
+        const baseOptions = {
+          name: options.name,
+          schema: options.schema,
+          validate: options.validate,
+          instructions: [
+            EDITORIAL_WRITING_SYSTEM_PROMPT,
+            `Prompt version: ${EDITORIAL_PROMPT_VERSION}.`,
+            "Bạn chỉ soạn mô-đun được giao, không lặp lại các phần khác của báo cáo.",
+            `Chỉ được dùng source ID: ${sourceIds.join(", ")}. Mọi dữ kiện/số liệu/mốc/chính sách hiện hành phải có marker R ngay trong câu.`,
+            `Chỉ được dùng theory ID: ${theoryIds.join(", ")}; lý thuyết không thay thế bằng chứng thực chứng.`,
+            options.instructions,
+          ].join("\n"),
+          payload: { ...sharedPayload, requestedPart: options.part, ...(options.extraPayload || {}) },
+          maxOutputTokens: Math.min(this.maxOutputTokens, options.maxOutputTokens),
+        };
+        try {
+          return await this.call({
+            ...baseOptions,
+            reasoningEffort: process.env.AI_WRITER_RETRY_REASONING_EFFORT || "medium",
+          });
+        } catch (error) {
+          const code = error instanceof Error ? error.message.split(":", 1)[0] : "UNKNOWN";
+          if (!retryableWriterCodes.has(code)) throw error;
+          console.warn("[ai.generate] segment plain JSON retry", { segment: options.name, code });
+          return this.call({
+            ...baseOptions,
+            reasoningEffort: "low",
+            structuredOutput: false,
+          });
+        }
+      };
+
+      const header = await callSegment({
+        name: "policy_report_header",
+        schema: POLICY_HEADER_SCHEMA as unknown as Record<string, unknown>,
+        validate: validatePolicyHeader,
+        maxOutputTokens: 5_000,
+        part: "Tiêu đề, dek và section Tóm tắt điều hành",
+        instructions: [
+          "Trả title, dek, summaryBody và warnings.",
+          "Title là tên báo cáo đánh giá tác động/định hướng ứng phó; không có dấu hỏi, IPE/KTCTQT, tên lý thuyết, học giả hoặc danh xưng trình/nhận.",
+          "Dek chỉ mô tả phạm vi đánh giá, không phải sapo báo chí.",
+          "summaryBody có đúng 3–4 gạch đầu dòng Markdown; bao quát bước ngoặt, tác động hai chiều và hành động cấp bách. Dữ kiện phải có marker R.",
+        ].join("\n"),
+      });
+      const events = await callSegment({
+        name: "policy_report_events",
+        schema: POLICY_EVENT_SECTION_SCHEMA as unknown as Record<string, unknown>,
+        validate: validatePolicyEventSection,
+        maxOutputTokens: 10_000,
+        part: "Phần I. Đánh giá tác động theo từng sự kiện trọng yếu đối với Việt Nam và các ngành nghề",
+        instructions: [
+          "Trả body và usedTheoryIds. Chọn 1–3 sự kiện có bằng chứng mạnh nhất; không bịa đủ số lượng.",
+          "Mỗi khối bắt đầu bằng '### Sự kiện N.' và đi đúng a) diễn biến có citation; b) cơ chế qua 1–2 khung, phải ghi tên tiếng Việt của khung đã dùng; c) hệ lụy vĩ mô Việt Nam; d) bảng Markdown.",
+          "Mỗi bảng d) có đúng ba cột: Nhóm ngành / Lĩnh vực | Chiều hướng tác động | Cơ chế tác động và biểu hiện cụ thể; tối thiểu ba dòng ngành.",
+          "usedTheoryIds chỉ gồm 1–3 ID thực sự được viết trong phần b).",
+        ].join("\n"),
+      });
+      const scenarios = await callSegment({
+        name: "policy_report_scenarios",
+        schema: POLICY_SECTION_SCHEMA as unknown as Record<string, unknown>,
+        validate: validatePolicySection,
+        maxOutputTokens: 8_000,
+        part: "Phần II. Kịch bản diễn biến và lộ trình các mốc cần giám sát",
+        instructions: [
+          "Body mở đầu bằng đúng 2–3 gạch đầu dòng cảnh báo nhận thức.",
+          "Sau đó là bảng Markdown ba kịch bản với đúng các cột: Kịch bản | Công cụ pháp lý & dấu hiệu nhận diện | Tác động chuỗi cung ứng / thị trường | Rủi ro & áp lực tới Việt Nam | Trọng tâm ứng phó vĩ mô.",
+          "Chỉ rõ kịch bản cơ sở hoặc có khả năng cao nhất theo bằng chứng; không gán xác suất số nếu nguồn không có.",
+          "Kết thúc bằng bảng: Mốc thời gian | Sự kiện pháp lý / Chính sách | Trọng tâm theo dõi điều hành. Không bịa mốc; nếu chưa xác nhận, ghi điều kiện kích hoạt thay vì ngày giả.",
+        ].join("\n"),
+      });
+      const coordination = await callSegment({
+        name: "policy_report_coordination",
+        schema: POLICY_SECTION_SCHEMA as unknown as Record<string, unknown>,
+        validate: validatePolicySection,
+        maxOutputTokens: 9_000,
+        part: "Phần III. Kết luận, giải pháp phối hợp các bên và hàm ý chính sách vĩ mô",
+        instructions: [
+          "Body có đúng ba tiểu mục Markdown: ### 1. Kết luận đánh giá tổng quát; ### 2. Giải pháp phối hợp triển khai; ### 3. Hàm ý chính sách vĩ mô trung–dài hạn.",
+          "Tiểu mục 2 có bảng bốn cột: Khối chủ thể thực thi | Nhiệm vụ trọng tâm | Sản phẩm / Công cụ cốt lõi | Tiến độ ưu tiên.",
+          "Bảng tách đủ bốn khối: điều phối liên ngành Trung ương; quản lý đầu tư và chính quyền địa phương; ngoại giao kinh tế và thương mại quốc tế; tập đoàn/doanh nghiệp ngành hàng/hiệp hội.",
+          "Tiểu mục 3 có đúng 3–4 gạch đầu dòng trung–dài hạn về chủ quyền chính sách, thể chế, chống liên kết vấn đề và nền tảng cạnh tranh; không tự gán thẩm quyền pháp lý.",
+        ].join("\n"),
+      });
+
+      const validTheoryIds = events.value.usedTheoryIds.filter((id) => theoryIdSet.has(id));
+      if (!validTheoryIds.length) throw new Error("INVALID_MODEL_OUTPUT: Phần sự kiện chưa sử dụng theory ID hợp lệ.");
+      const sections: DraftPayload["sections"] = [
+        { heading: "Tóm tắt điều hành", body: header.value.summaryBody },
+        { heading: "Phần I. Đánh giá tác động theo từng sự kiện trọng yếu đối với Việt Nam và các ngành nghề", body: events.value.body },
+        { heading: "Phần II. Kịch bản diễn biến và lộ trình các mốc cần giám sát", body: scenarios.value.body },
+        { heading: "Phần III. Kết luận, giải pháp phối hợp các bên và hàm ý chính sách vĩ mô", body: coordination.value.body },
+      ];
+      const repairResults: Array<{ usage: ApiUsage }> = [];
+      for (let index = 0; index < sections.length; index += 1) {
+        const sectionAudit = auditCitationCoverage([sections[index]]);
+        if (sectionAudit.status !== "failed") continue;
+        try {
+          const repaired = await callSegment({
+            name: `policy_citation_repair_${index + 1}`,
+            schema: POLICY_SECTION_SCHEMA as unknown as Record<string, unknown>,
+            validate: validatePolicySection,
+            maxOutputTokens: 8_000,
+            part: `Sửa citation cho ${sections[index].heading}`,
+            extraPayload: {
+              originalHeading: sections[index].heading,
+              originalBody: sections[index].body,
+              uncitedQuantifiedClaims: sectionAudit.severeUncitedClaims,
+            },
+            instructions: [
+              "Trả duy nhất body đã sửa. Giữ nguyên heading, cấu trúc Markdown, thứ tự tiểu mục, số bảng, cột và hàng.",
+              "Với từng câu/cell định lượng trong uncitedQuantifiedClaims: nếu research memo xác nhận, gắn source ID R đúng ngay trong câu/cell; nếu không xác nhận được, bỏ con số/mốc cụ thể và viết lại thành điều kiện cần giám sát.",
+              "Không tự tạo source ID, số liệu, ngày, văn bản pháp lý hoặc thẩm quyền. Không gắn marker tùy tiện vào kiến nghị thuần túy.",
+              "Không làm thay đổi tên khung lý thuyết, bốn nhịp a–d, ba kịch bản hoặc bốn khối chủ thể.",
+            ].join("\n"),
+          });
+          repairResults.push(repaired);
+          sections[index] = { ...sections[index], body: repaired.value.body };
+        } catch (error) {
+          const code = error instanceof Error ? error.message.split(":", 1)[0] : "UNKNOWN";
+          console.warn("[ai.generate] citation repair skipped", { section: index + 1, code });
+        }
+      }
+      const draft: DraftPayload = {
+        title: header.value.title,
+        dek: header.value.dek,
+        outline: sections.map((section) => section.heading),
+        sections,
+        citations: citationsFromSections(sections, segmentSources),
+        warnings: header.value.warnings,
+        usedTheoryIds: validTheoryIds,
+      };
+      return {
+        result: {
+          value: draft,
+          usage: aggregateUsage([header, events, scenarios, coordination, ...repairResults]),
+          responseId: header.responseId,
+        },
+        sourcesForWriter: segmentSources,
+        writerIndependentSourceIds: segmentIndependentIds,
+        diversityTarget,
+        independentCitationTarget,
+      };
+    };
+
     let written: Awaited<ReturnType<typeof writeArticle>>;
-    try {
-      const originalWriterEffort = request.mode === "original"
-        ? process.env.AI_ORIGINAL_WRITER_REASONING_EFFORT
-        : undefined;
-      written = await writeArticle({ label: "primary", reasoningEffort: originalWriterEffort });
-    } catch (primaryError) {
-      const primaryCode = primaryError instanceof Error ? primaryError.message.split(":", 1)[0] : "UNKNOWN";
-      if (process.env.VERCEL || !retryableWriterCodes.has(primaryCode)) throw primaryError;
-      console.warn("[ai.generate] compact writer retry on local runtime", { code: primaryCode });
+    if (!process.env.VERCEL && request.mode === "original") {
+      written = await writeSegmentedPolicyReport();
+    } else {
       try {
-        written = await writeArticle({
-          label: "compact",
-          reasoningEffort: process.env.AI_WRITER_RETRY_REASONING_EFFORT || "medium",
-          sourceLimit: 16,
-          notesLimit: 10_000,
-          outputLimit: 8_000,
-        });
-      } catch (compactError) {
-        const compactCode = compactError instanceof Error ? compactError.message.split(":", 1)[0] : "UNKNOWN";
-        if (!retryableWriterCodes.has(compactCode)) throw compactError;
-        console.warn("[ai.generate] plain JSON writer rescue on local runtime", { code: compactCode });
-        written = await writeArticle({
-          label: "plain-json",
-          reasoningEffort: "low",
-          sourceLimit: 10,
-          notesLimit: 6_000,
-          structuredOutput: false,
-          outputLimit: 6_000,
-        });
+        const originalWriterEffort = request.mode === "original"
+          ? process.env.AI_ORIGINAL_WRITER_REASONING_EFFORT
+          : undefined;
+        written = await writeArticle({ label: "primary", reasoningEffort: originalWriterEffort });
+      } catch (primaryError) {
+        const primaryCode = primaryError instanceof Error ? primaryError.message.split(":", 1)[0] : "UNKNOWN";
+        if (process.env.VERCEL || !retryableWriterCodes.has(primaryCode)) throw primaryError;
+        console.warn("[ai.generate] compact writer retry", { code: primaryCode });
+        try {
+          written = await writeArticle({
+            label: "compact",
+            reasoningEffort: process.env.AI_WRITER_RETRY_REASONING_EFFORT || "medium",
+            sourceLimit: 16,
+            notesLimit: 10_000,
+            outputLimit: 12_000,
+          });
+        } catch (compactError) {
+          const compactCode = compactError instanceof Error ? compactError.message.split(":", 1)[0] : "UNKNOWN";
+          if (!retryableWriterCodes.has(compactCode)) throw compactError;
+          console.warn("[ai.generate] plain JSON writer rescue", { code: compactCode });
+          written = await writeArticle({
+            label: "plain-json",
+            reasoningEffort: "low",
+            sourceLimit: 10,
+            notesLimit: 6_000,
+            structuredOutput: false,
+            outputLimit: 12_000,
+          });
+        }
       }
     }
 

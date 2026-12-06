@@ -12,6 +12,7 @@ const RECOMMENDATION_LANGUAGE = /(?:kiến nghị|đề xuất|cần|nên|ưu ti
 const CONDITIONAL_LANGUAGE = /(?:nếu|có thể|có khả năng|theo kịch bản|trong trường hợp|giả định|nên được hiểu là)/iu;
 const EMPIRICAL_LANGUAGE = /(?:đã|đang|hiện nay|vừa|công bố|ban hành|áp dụng|thực thi|tăng|giảm|đạt|chiếm|ghi nhận|xuất khẩu|nhập khẩu|đầu tư|trừng phạt|thuế quan|kiểm soát xuất khẩu|ký kết|có hiệu lực)/iu;
 const QUANTIFIED_CLAIM = /(?:\b\d[\d.,:/-]*\b|%|USD|EUR|VND|đồng|tỷ|triệu|nghìn|năm\s+20\d{2})/iu;
+const EMPIRICAL_QUANTIFIER = /(?:%|USD|EUR|VND|đồng|tỷ|triệu|nghìn|năm\s+20\d{2}|ngày\s+\d{1,2}|tháng\s+\d{1,2}|quý\s+[ivx\d]+)/iu;
 
 function sentences(value: string) {
   return value
@@ -33,8 +34,10 @@ export function auditCitationCoverage(sections: ArticleSection[]): CitationAudit
     if (SOURCE_MARKER.test(sentence)) continue;
     const withoutPlanningHorizons = sentence
       .replace(/\b\d+\s*[–-]\s*\d+\s*tháng\b/giu, "")
-      .replace(/\btrong vòng\s+\d+\s*tháng\b/giu, "");
-    if (QUANTIFIED_CLAIM.test(withoutPlanningHorizons)) {
+      .replace(/\btrong vòng\s+\d+\s*(?:ngày|tuần|tháng|năm)\b/giu, "")
+      .replace(/\b(?:ngắn hạn|trung hạn|dài hạn)\s*\(?(?:\d+\s*[–-]\s*\d+\s*(?:ngày|tuần|tháng|năm))?\)?/giu, "")
+      .replace(/^\s*(?:#{1,6}\s*)?\d+[.)]\s*/u, "");
+    if (QUANTIFIED_CLAIM.test(withoutPlanningHorizons) && (EMPIRICAL_LANGUAGE.test(sentence) || EMPIRICAL_QUANTIFIER.test(withoutPlanningHorizons))) {
       severeUncitedClaims.push(excerpt(sentence));
       continue;
     }

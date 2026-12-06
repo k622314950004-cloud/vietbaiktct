@@ -90,6 +90,8 @@ Khi chạy local, writer tạo bản tham vấn có citation marker, sau đó `A
 
 Research local có thể thu thập nhiều nguồn hơn số writer cần đọc trong một lần. `AI_WRITER_SOURCE_MAX` và `AI_WRITER_RESEARCH_NOTES_CHARS` thu gọn gói chuyển giao sang writer, nhưng thống kê research vẫn phản ánh toàn bộ tập nguồn đã tìm. Writer bài mới chạy ở `high`; nếu gateway từ chối trên local, hệ thống dùng research đã hoàn tất để thử lại bằng gói compact ở `medium`, rồi mới dùng cứu hộ JSON thuần ở `low`. Vercel không chạy chuỗi retry này để bảo toàn giới hạn 300 giây.
 
+Trên local, báo cáo chính sách v3 được soạn theo bốn mô-đun độc lập (tóm tắt, sự kiện, kịch bản, phối hợp) rồi ghép và thẩm định từng section. Lỗi mạng ở một vòng research được thử lại với web-search context hẹp; nếu đã thu được nguồn hợp lệ thì hệ thống giữ nguồn hiện có và tiếp tục thay vì hủy toàn bộ yêu cầu. Sau khi ghép, citation audit có thể gọi lượt sửa riêng cho section chứa số liệu chưa gắn marker R, không chạy lại research.
+
 Radar xu hướng nằm tại `app/api/trends/scan/route.ts`; tìm nguồn nằm tại `app/api/sources/discover/route.ts`; lập chiến lược nằm tại `app/api/plan/route.ts`; tạo nội dung đã duyệt nằm tại `app/api/generate/route.ts`. API key phải chỉ tồn tại phía server hoặc Vercel Environment Variables, tuyệt đối không dùng biến có tiền tố `NEXT_PUBLIC_`, không đưa vào source và không commit `.env.local`.
 
 ## Xuất HTML theo master template

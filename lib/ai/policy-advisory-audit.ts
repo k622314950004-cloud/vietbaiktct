@@ -15,7 +15,14 @@ export type PolicyAdvisoryAudit = {
 };
 
 function normalize(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/đ/g, "d")
+    .replace(/\s*\/\s*/g, " / ")
+    .replace(/\s*&\s*/g, " & ")
+    .replace(/\s+/g, " ");
 }
 
 function sectionBy(sections: ArticleSection[], pattern: RegExp) {
@@ -23,7 +30,7 @@ function sectionBy(sections: ArticleSection[], pattern: RegExp) {
 }
 
 function tableRows(value: string, headerFragment: string) {
-  const lines = normalize(value).split("\n").map((line) => line.trim());
+  const lines = value.split("\n").map((line) => normalize(line).trim());
   const header = lines.findIndex((line) => line.startsWith("|") && line.includes(headerFragment));
   if (header < 0) return 0;
   let rows = 0;
@@ -53,15 +60,17 @@ export function auditPolicyAdvisory(title: string, dek: string, sections: Articl
 
   const partOne = sectionBy(sections, /phan i\..*danh gia tac dong/);
   const partOneBody = partOne?.body || "";
-  const normalizedPartOne = normalize(partOneBody);
+  const normalizedPartOne = partOneBody.split("\n").map(normalize).join("\n");
   const theoryLabels = usedTheoryNames.map(normalize).flatMap((name) => [name, name.split(/ va |,/)[0]]).filter((name) => name.length >= 8);
-  const eventBlocks = normalizedPartOne.split(/(?=^#{2,4}\s*su kien\s+\d+)/gimu).filter((block) => /^#{2,4}\s*su kien\s+\d+/imu.test(block));
+  const eventHeading = /^\s*(?:#{1,6}\s*)?(?:\*\*)?su kien\s+\d+/imu;
+  const eventBlocks = normalizedPartOne.split(/(?=^\s*(?:#{1,6}\s*)?(?:\*\*)?su kien\s+\d+)/gimu).filter((block) => eventHeading.test(block));
   const eventsComplete = eventBlocks.length > 0 && eventBlocks.every((block) => {
-    const theoryAnalysis = block.match(/(?:^|\n)\s*b\)([\s\S]*?)(?=(?:^|\n)\s*c\))/m)?.[1] || "";
-    return /(?:^|\n)\s*a\)/m.test(block)
-      && /(?:^|\n)\s*b\)/m.test(block)
-      && /(?:^|\n)\s*c\)/m.test(block)
-      && /(?:^|\n)\s*d\)/m.test(block)
+    const subpart = (letter: string) => new RegExp(`(?:^|\\n)\\s*(?:#{1,6}\\s*)?(?:\\*\\*)?${letter}\\)`, "m");
+    const theoryAnalysis = block.match(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*)?b\)([\s\S]*?)(?=(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*)?c\))/m)?.[1] || "";
+    return subpart("a").test(block)
+      && subpart("b").test(block)
+      && subpart("c").test(block)
+      && subpart("d").test(block)
       && theoryLabels.some((label) => theoryAnalysis.includes(label))
       && block.includes("nhom nganh / linh vuc")
       && block.includes("chieu huong tac dong")
@@ -84,7 +93,7 @@ export function auditPolicyAdvisory(title: string, dek: string, sections: Articl
     && partTwoText.includes("trong tam ung pho vi mo")
     && partTwoText.includes("moc thoi gian")
     && partTwoText.includes("su kien phap ly / chinh sach")
-    && /kich ban (?:co so|co kha nang cao nhat|xac suat cao nhat)/.test(partTwoText)
+    && /kich ban[^.\n|]{0,80}(?:co so|kha nang cao nhat|xac suat cao nhat)/.test(partTwoText)
     && tableRows(partTwo?.body || "", "kich ban") >= 3
     && tableRows(partTwo?.body || "", "moc thoi gian") >= 1);
   if (!scenarioAndTimeline) errors.push("Phần II chưa đủ ma trận ba kịch bản, kịch bản cơ sở/khả năng cao nhất và bảng lộ trình giám sát.");

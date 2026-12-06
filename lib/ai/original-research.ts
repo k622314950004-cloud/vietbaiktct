@@ -153,23 +153,31 @@ export async function researchOriginalArticle(request: OriginalRequest): Promise
     let stopReason: OriginalResearchResult["stopReason"] = "coverage_satisfied";
 
     const executeRound = async (roundInput: string, contextSize: "low" | "medium") => {
-      const response = await fetch(`${baseUrl}/responses`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          store: false,
-          reasoning: { effort: process.env.AI_DISCOVERY_REASONING_EFFORT || "low" },
-          max_output_tokens: Math.min(1800, Number(process.env.AI_MAX_OUTPUT_TOKENS || 12_000)),
-          tools: [{ type: "web_search", search_context_size: contextSize }],
-          tool_choice: "required",
-          input: [{ role: "user", content: [{ type: "input_text", text: roundInput }] }],
-        }),
-        signal: controller.signal,
-      });
+      let response: Response;
+      try {
+        response = await fetch(`${baseUrl}/responses`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            store: false,
+            reasoning: { effort: process.env.AI_DISCOVERY_REASONING_EFFORT || "low" },
+            max_output_tokens: Math.min(1800, Number(process.env.AI_MAX_OUTPUT_TOKENS || 12_000)),
+            tools: [{ type: "web_search", search_context_size: contextSize }],
+            tool_choice: "required",
+            input: [{ role: "user", content: [{ type: "input_text", text: roundInput }] }],
+          }),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        if (error instanceof TypeError) throw new Error("ROUND_NETWORK_ERROR");
+        throw error;
+      }
       const raw = await response.text();
       if (response.status === 408 || response.status === 504 || response.status === 524) throw new Error("ROUND_TIMEOUT");
       if (response.status === 429) throw new Error("MODEL_API_RATE_LIMITED");
+      if (response.status >= 500) throw new Error("ROUND_UNAVAILABLE");
       if (!response.ok) throw new Error("MODEL_API_UNAVAILABLE");
       let payload: RecordValue = {};
       try { const parsed = JSON.parse(raw) as unknown; if (isRecord(parsed)) payload = parsed; } catch { throw new Error("MODEL_API_UNAVAILABLE"); }
@@ -196,14 +204,25 @@ export async function researchOriginalArticle(request: OriginalRequest): Promise
           }
           throw error;
         }
-        if (error instanceof Error && error.message === "ROUND_TIMEOUT") {
+        const roundCode = error instanceof Error ? error.message : "UNKNOWN";
+        if (roundCode === "MODEL_API_RATE_LIMITED") {
+          if (sourceMap.size) { stopReason = "budget_guardrail"; break; }
+          throw error;
+        }
+        if (["ROUND_TIMEOUT", "ROUND_NETWORK_ERROR", "ROUND_UNAVAILABLE"].includes(roundCode)) {
+          console.warn("[ai.research] retrying reduced round", { round: round + 1, code: roundCode });
           try {
             payload = await executeRound(`${roundInput}\nGiảm phạm vi: chỉ giữ nguồn quan trọng nhất và trả lời thật ngắn.`, "low");
           } catch (retryError) {
+            if (isAbortError(retryError)) {
+              if (sourceMap.size) { stopReason = "budget_guardrail"; break; }
+              throw retryError;
+            }
             if (sourceMap.size) { stopReason = "budget_guardrail"; break; }
-            throw retryError instanceof Error && retryError.message === "ROUND_TIMEOUT"
-              ? new Error("MODEL_API_TIMEOUT: Nghiên cứu nguồn vượt quá thời gian chờ gateway.")
-              : retryError;
+            const retryCode = retryError instanceof Error ? retryError.message : "UNKNOWN";
+            if (retryCode === "ROUND_TIMEOUT") throw new Error("MODEL_API_TIMEOUT: Nghiên cứu nguồn vượt quá thời gian chờ gateway.");
+            if (["ROUND_NETWORK_ERROR", "ROUND_UNAVAILABLE"].includes(retryCode)) throw new Error("MODEL_API_UNAVAILABLE: Nghiên cứu nguồn gặp lỗi kết nối gateway.");
+            throw retryError;
           }
         } else {
           throw error;
@@ -243,6 +262,7 @@ export async function researchOriginalArticle(request: OriginalRequest): Promise
     };
   } catch (error) {
     if (error instanceof Error && (error.name === "AbortError" || error.message === "ROUND_TIMEOUT")) throw new Error("MODEL_API_TIMEOUT: Nghiên cứu nguồn vượt quá thời gian chờ.");
+    if (error instanceof Error && ["ROUND_NETWORK_ERROR", "ROUND_UNAVAILABLE"].includes(error.message)) throw new Error("MODEL_API_UNAVAILABLE: Nghiên cứu nguồn gặp lỗi kết nối gateway.");
     throw error;
   } finally { clearTimeout(timeout); }
 }
