@@ -32,6 +32,6 @@ export async function POST(request: Request) {
     const result = await provider.plan(body);
     return NextResponse.json(result);
   } catch (error) {
-    return aiErrorResponse(error, "Không thể lập chiến lược biên tập.");
+    return aiErrorResponse(error, "Không thể lập chiến lược tham vấn.");
   }
 }

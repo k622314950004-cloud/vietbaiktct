@@ -173,6 +173,15 @@ function renderReferences(article: GenerateResponse, style: CitationStyle) {
   }).join("\n");
 }
 
+function renderIpeFrameworks(article: GenerateResponse) {
+  if (!article.analysisFramework?.theories.length) return "";
+  const roleLabels = { primary: "khung chính", complementary: "khung bổ trợ", counter: "khung phản biện" } as const;
+  const items = article.analysisFramework.theories.map((theory) =>
+    `<li><strong>${escapeHtml(theory.name)}</strong> <span>(${roleLabels[theory.role]})</span><br /><small>${escapeHtml(theory.canonicalAttribution)}</small></li>`,
+  ).join("\n");
+  return `<section class="references-section" id="khung-ipe"><h2>Khung phân tích IPE được truy hồi</h2><p>Các khung dưới đây là công cụ giải thích cơ chế, không thay thế bằng chứng thực chứng.</p><ol>${items}</ol></section>`;
+}
+
 function renderRelated(article: GenerateResponse) {
   const linked = article.citations.filter((citation) => safeHttpUrl(citation.url)).slice(0, 3);
   if (!linked.length) return "          <li><span class=\"related-source\">Chưa có nguồn trực tuyến được đính kèm.</span></li>";
@@ -187,12 +196,12 @@ function estimateReadMinutes(article: GenerateResponse) {
 
 export function renderArticleHtml(master: string, input: ArticleHtmlExportInput) {
   const { article } = input;
-  const category = input.category.trim() || "Phân tích Kinh tế–Chính trị Quốc tế";
-  const author = input.author.trim() || "Ban Biên tập Kinh tế Quốc tế";
+  const category = input.category.trim() || "Tham vấn Kinh tế–Chính trị Quốc tế";
+  const author = input.author.trim() || "Tổ chuyên gia tham vấn chính sách";
   const keywords = [...new Set(input.keywords.map((item) => item.trim()).filter(Boolean))].slice(0, 8);
   const sectionEntries = article.sections.slice(0, 5).map((section, index) => ({ id: SECTION_IDS[index], title: section.heading }));
   const navLinks = [
-    '<li><a href="#tong-quan">Tổng quan</a></li>',
+    '<li><a href="#tong-quan">Nhận định điều hành</a></li>',
     ...sectionEntries.map((section, index) => `<li><a href="#${section.id}">${index + 1}. ${escapeHtml(section.title)}</a></li>`),
     '<li><a href="#tai-lieu-tham-khao">Tài liệu tham khảo</a></li>',
   ].join("\n        ");
@@ -203,27 +212,27 @@ export function renderArticleHtml(master: string, input: ArticleHtmlExportInput)
   const badges = [category, ...keywords.slice(0, 3)].map((item, index) => `<span class="badge${index === 0 ? " badge-alert" : ""}">${escapeHtml(item)}</span>`).join("\n        ");
   const tags = (keywords.length ? keywords : [category]).map((item) => `<span class="tag-pill">${escapeHtml(item)}</span>`).join("\n          ");
   const toc = [
-    '<li><a href="#tong-quan">Tổng quan bài viết</a></li>',
+    '<li><a href="#tong-quan">Nhận định điều hành</a></li>',
     ...sectionEntries.map((section, index) => `<li><a href="#${section.id}">${index + 1}. ${escapeHtml(section.title)}</a></li>`),
     '<li><a href="#tai-lieu-tham-khao">Tài liệu tham khảo</a></li>',
   ].join("\n          ");
 
   let html = master;
   html = replaceRequired(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(article.title)}</title>`, "title");
-  html = replaceRequired(html, /<div class="top-bar-brand">[\s\S]*?<\/div>/i, '<div class="top-bar-brand">Phân tích Kinh tế–Chính trị Quốc tế</div>', "top bar brand");
+  html = replaceRequired(html, /<div class="top-bar-brand">[\s\S]*?<\/div>/i, '<div class="top-bar-brand">Tham vấn Kinh tế–Chính trị Quốc tế</div>', "top bar brand");
   html = replaceRequired(html, /<div class="top-bar-meta">[\s\S]*?<\/div>/i, `<div class="top-bar-meta"><span>Chuyên mục: ${escapeHtml(category)}</span><span class="utility-divider">|</span><span>Cập nhật: ${escapeHtml(date)}</span></div>`, "top bar meta");
-  html = replaceRequired(html, /<div class="blog-identity">[\s\S]*?<\/div>\s*<div class="masthead-actions">/i, `<div class="blog-identity"><div class="blog-kicker">Phân tích Kinh tế, Thương mại &amp; Chính trị Quốc tế</div><div class="blog-name">Diễn đàn Kinh tế–Chính trị Quốc tế</div><p class="blog-tagline">Phân tích dựa trên nguồn, truy vết dữ kiện và làm rõ hàm ý đối với Việt Nam.</p></div>\n      <div class="masthead-actions">`, "masthead identity");
+  html = replaceRequired(html, /<div class="blog-identity">[\s\S]*?<\/div>\s*<div class="masthead-actions">/i, `<div class="blog-identity"><div class="blog-kicker">Hỗ trợ quyết định cấp lãnh đạo</div><div class="blog-name">Policy Advisory Intelligence Desk</div><p class="blog-tagline">Bằng chứng có truy vết, cơ chế IPE, phương án và kiến nghị ưu tiên cho Việt Nam.</p></div>\n      <div class="masthead-actions">`, "masthead identity");
   html = replaceRequired(html, /<ul class="nav-links" id="articleNavLinks">[\s\S]*?<\/ul>/i, `<ul class="nav-links" id="articleNavLinks">\n        ${navLinks}\n      </ul>`, "navigation");
   html = replaceRequired(html, /<div class="topic-band" aria-label="Chuyên mục">[\s\S]*?<\/div>/i, `<div class="topic-band" aria-label="Chuyên mục">${topicBand}</div>`, "topic band");
   html = replaceRequired(html, /<div class="breadcrumb">[\s\S]*?<\/div>/i, `<div class="breadcrumb"><span>Trang chủ</span><span class="sep">/</span><span>${escapeHtml(category)}</span><span class="sep">/</span><span>${escapeHtml(article.title)}</span></div>`, "breadcrumb");
   html = replaceRequired(html, /<div class="category-badges">[\s\S]*?<\/div>/i, `<div class="category-badges">\n        ${badges}\n      </div>`, "badges");
   html = replaceRequired(html, /<h1 class="article-title">[\s\S]*?<\/h1>/i, `<h1 class="article-title">${escapeHtml(article.title)}</h1>`, "headline");
-  html = replaceRequired(html, /<div class="post-meta">[\s\S]*?<\/div>\s*<div class="mobile-share"/i, `<div class="post-meta"><div class="meta-left"><span class="meta-author">${escapeHtml(author)}</span><span class="meta-dot">&bull;</span><span>Ngày đăng: ${escapeHtml(date)}</span><span class="meta-dot">&bull;</span><span>Thời gian đọc: ~${readMinutes} phút</span></div><div>Chuẩn trích dẫn: ${citationStyleLabel(input.citationStyle)}</div></div>\n\n      <div class="mobile-share"`, "metadata");
-  html = replaceRequired(html, /<aside class="key-takeaways" aria-label="Điểm nhấn chính">[\s\S]*?<\/aside>/i, `<aside class="key-takeaways" aria-label="Điểm nhấn chính"><div class="key-takeaways-title">Điểm nhấn chính</div><ul>${summaryItems || `<li>${inline(article.dek)}</li>`}</ul></aside>`, "executive summary");
-  const articleBody = `<article class="article-body">\n        <p><strong>${inline(article.dek)}</strong></p>\n\n${renderSections(article)}\n\n        <div class="closing-callout">${inline(article.warnings[0] || "Bài viết cần được kiểm tra dữ kiện và nguồn trước khi công bố.")}</div>\n\n        <section class="references-section" id="tai-lieu-tham-khao"><h2>Tài liệu tham khảo (Chuẩn ${citationStyleLabel(input.citationStyle)})</h2><ol class="ieee-list">\n${renderReferences(article, input.citationStyle)}\n        </ol></section>\n\n        <div class="article-tags"><span class="tags-label">Từ khóa:</span>${tags}</div>\n\n        <div class="legal-disclaimer"><strong>Lưu ý biên tập &amp; miễn trừ trách nhiệm:</strong> Bài viết phục vụ mục đích nghiên cứu, phân tích chính sách và cung cấp thông tin tham khảo; không thay thế cho tư vấn pháp lý, đầu tư hoặc thương mại chuyên nghiệp. Các dữ kiện cần được đối chiếu với tài liệu gốc trước khi sử dụng.</div>\n      </article>`;
+  html = replaceRequired(html, /<div class="post-meta">[\s\S]*?<\/div>\s*<div class="mobile-share"/i, `<div class="post-meta"><div class="meta-left"><span class="meta-author">${escapeHtml(author)}</span><span class="meta-dot">&bull;</span><span>Ngày cập nhật: ${escapeHtml(date)}</span><span class="meta-dot">&bull;</span><span>Dung lượng đọc: ~${readMinutes} phút</span></div><div>Chuẩn trích dẫn: ${citationStyleLabel(input.citationStyle)}</div></div>\n\n      <div class="mobile-share"`, "metadata");
+  html = replaceRequired(html, /<aside class="key-takeaways" aria-label="Điểm nhấn chính">[\s\S]*?<\/aside>/i, `<aside class="key-takeaways" aria-label="Điểm nhấn chính"><div class="key-takeaways-title">Nhận định điều hành</div><ul>${summaryItems || `<li>${inline(article.dek)}</li>`}</ul></aside>`, "executive summary");
+  const articleBody = `<article class="article-body">\n        <p><strong>${inline(article.dek)}</strong></p>\n\n${renderSections(article)}\n\n        <div class="closing-callout">${inline(article.warnings[0] || "Bản tham vấn cần được kiểm tra dữ kiện, thẩm quyền và nguồn trước khi trình lãnh đạo.")}</div>\n\n        ${renderIpeFrameworks(article)}\n\n        <section class="references-section" id="tai-lieu-tham-khao"><h2>Tài liệu tham khảo (Chuẩn ${citationStyleLabel(input.citationStyle)})</h2><ol class="ieee-list">\n${renderReferences(article, input.citationStyle)}\n        </ol></section>\n\n        <div class="article-tags"><span class="tags-label">Từ khóa phân tích:</span>${tags}</div>\n\n        <div class="legal-disclaimer"><strong>Lưu ý sử dụng:</strong> Đây là bản tham vấn hỗ trợ quyết định, không phải quyết định hành chính và không thay thế ý kiến pháp lý, đầu tư hoặc thương mại chuyên nghiệp. Dữ kiện, thẩm quyền cơ quan và điều kiện thực thi phải được đối chiếu với tài liệu gốc trước khi trình.</div>\n      </article>`;
   html = replaceRequired(html, /<article class="article-body">[\s\S]*?<\/article>/i, articleBody, "article body");
-  const sidebar = `<aside class="sidebar" aria-label="Thông tin bổ trợ"><div class="widget"><div class="widget-title">Mục lục bài viết</div><ul class="toc-list" id="tocList">${toc}</ul></div><div class="widget"><div class="widget-title">Thông tin bài viết</div><ul class="timeline-mini"><li><span class="timeline-date">Chuyên mục</span>${escapeHtml(category)}</li><li><span class="timeline-date">Tác giả</span>${escapeHtml(author)}</li><li><span class="timeline-date">Ngày đăng</span>${escapeHtml(date)}</li><li><span class="timeline-date">Thời gian đọc</span>Khoảng ${readMinutes} phút</li></ul></div><div class="widget"><div class="widget-title">Tài liệu liên quan</div><ul class="related-list">${renderRelated(article)}</ul></div><div class="widget subscribe-widget"><div class="widget-title">Nhận bản tin chính sách</div><p>Đăng ký để nhận cập nhật định kỳ về kinh tế, thương mại và chính trị quốc tế.</p><form onsubmit="handleSubscribe(event)"><input type="email" class="subscribe-input" id="subEmail" placeholder="Nhập địa chỉ email công việc..." required /><button type="submit" class="subscribe-btn">Đăng ký theo dõi</button><div class="subscribe-msg" id="subMsg">Cảm ơn bạn đã đăng ký nhận bản tin phân tích!</div></form></div></aside>`;
+  const sidebar = `<aside class="sidebar" aria-label="Thông tin bổ trợ"><div class="widget"><div class="widget-title">Mục lục bản tham vấn</div><ul class="toc-list" id="tocList">${toc}</ul></div><div class="widget"><div class="widget-title">Thông tin tham vấn</div><ul class="timeline-mini"><li><span class="timeline-date">Sản phẩm</span>${escapeHtml(category)}</li><li><span class="timeline-date">Đơn vị soạn</span>${escapeHtml(author)}</li><li><span class="timeline-date">Ngày cập nhật</span>${escapeHtml(date)}</li><li><span class="timeline-date">Thời gian đọc</span>Khoảng ${readMinutes} phút</li></ul></div><div class="widget"><div class="widget-title">Nguồn liên quan</div><ul class="related-list">${renderRelated(article)}</ul></div><div class="widget"><div class="widget-title">Nguyên tắc sử dụng</div><p>Phân biệt dữ kiện có nguồn, suy luận IPE và kiến nghị. Kiểm tra lại thẩm quyền, chi phí và điều kiện thực thi trước khi trình lãnh đạo.</p></div></aside>`;
   html = replaceRequired(html, /<aside class="sidebar" aria-label="Thông tin bổ trợ">[\s\S]*?<\/aside>/i, sidebar, "sidebar");
-  html = replaceRequired(html, /<div class="footer-inner">[\s\S]*?<\/div>\s*<\/footer>/i, `<div class="footer-inner"><div class="footer-brand">Diễn đàn Kinh tế–Chính trị Quốc tế</div><div>&copy; ${new Date(input.publishedAt).getFullYear()} Chuyên trang Phân tích Kinh tế, Thương mại &amp; Chính trị Quốc tế</div></div>\n  </footer>`, "footer");
+  html = replaceRequired(html, /<div class="footer-inner">[\s\S]*?<\/div>\s*<\/footer>/i, `<div class="footer-inner"><div class="footer-brand">Policy Advisory Intelligence Desk</div><div>&copy; ${new Date(input.publishedAt).getFullYear()} Bản tham vấn Kinh tế–Chính trị Quốc tế</div></div>\n  </footer>`, "footer");
   return html.replace(/<!--[\s\S]*?-->/g, "");
 }

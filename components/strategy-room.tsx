@@ -68,6 +68,7 @@ const FORMAT_SPECIALISTS: Partial<Record<EditorialFormatId, {
   multi_source_synthesis: { agent: "Evidence Matrix Builder", title: "Lập ma trận đa nguồn", deliverable: "Ma trận nguồn – luận điểm" },
   debate_digest: { agent: "Evidence Adjudicator", title: "Đối chiếu bằng chứng", deliverable: "Bản đồ quan điểm – phản biện" },
   annotated_policy_update: { agent: "Policy Parser", title: "Giải nghĩa cơ chế chính sách", deliverable: "Bảng điều khoản – tác động" },
+  policy_advisory: { agent: "Senior Policy Adviser", title: "Xây phương án & kiến nghị", deliverable: "Ma trận lựa chọn – đánh đổi – lộ trình" },
   policy_analysis: { agent: "Policy Analyst", title: "Phân tích cơ chế & đánh đổi", deliverable: "Khung lựa chọn chính sách" },
   issue_explainer: { agent: "Causal Analyst", title: "Giải thích nguyên nhân & truyền dẫn", deliverable: "Bản đồ nguyên nhân – hệ quả" },
   scenario_analysis: { agent: "Scenario Designer", title: "Xây kịch bản có điều kiện", deliverable: "Kịch bản và tín hiệu sớm" },
@@ -76,10 +77,10 @@ const FORMAT_SPECIALISTS: Partial<Record<EditorialFormatId, {
 
 function intensityLabel(mode: EditorialMode, value: number) {
   if (mode === "original") {
-    if (value < 35) return "Giải thích thận trọng";
-    if (value < 55) return "Phân tích cân bằng";
-    if (value < 75) return "Phân tích chuyên sâu";
-    return "Quan điểm nổi bật";
+    if (value < 35) return "Chẩn đoán thận trọng";
+    if (value < 55) return "So sánh lựa chọn";
+    if (value < 75) return "Kiến nghị có ưu tiên";
+    return "Định hướng hành động";
   }
   if (value <= 20) return "Bám nguồn & giải thích";
   if (value <= 35) return "Thêm ngữ cảnh";
@@ -101,7 +102,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
     const specialist = FORMAT_SPECIALISTS[formatId];
     const steps = specialist
       ? plan.steps.map((step) => {
-          const replace = mode === "synthesis" ? step.id === "extract" : step.id === "argument";
+          const replace = mode === "synthesis" ? step.id === "extract" : step.id === "options";
           return replace ? { ...step, ...specialist } : step;
         })
       : plan.steps;
@@ -123,10 +124,10 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
     <section className="strategy-room" aria-labelledby="strategy-title">
       <header className="strategy-hero">
         <div>
-          <p className="eyebrow"><Sparkles size={12} /> AI đề xuất chiến lược biên tập</p>
-          <h2 id="strategy-title">Duyệt cách làm trước khi agent bắt đầu viết</h2>
+          <p className="eyebrow"><Sparkles size={12} /> {mode === "synthesis" ? "AI đề xuất chiến lược biên tập" : "AI đề xuất chiến lược tham vấn"}</p>
+          <h2 id="strategy-title">Duyệt cách tiếp cận trước khi agent bắt đầu soạn</h2>
           <p>
-            Hệ thống đã phân tích brief để xếp hạng dạng bài, tỷ trọng phân tích và chuỗi agent.
+            Hệ thống đã phân tích brief để xác định sản phẩm, mức định hướng quyết định và chuỗi agent.
             Bạn có thể đổi mọi lựa chọn trước khi duyệt.
           </p>
         </div>
@@ -141,7 +142,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
         <div className="strategy-main">
           <section className="strategy-section">
             <div className="strategy-section-head">
-              <div><span>01</span><div><h3>Dạng bài đầu ra</h3><p>AI xếp hạng theo số lượng nguồn, mục tiêu và độ dài.</p></div></div>
+              <div><span>01</span><div><h3>{mode === "synthesis" ? "Dạng bài đầu ra" : "Dạng sản phẩm tham vấn"}</h3><p>AI đánh giá theo vấn đề cần quyết định, nguồn, thẩm quyền và độ dài.</p></div></div>
               <span className="ai-recommendation"><Sparkles size={12} /> AI khuyến nghị</span>
             </div>
             <div className="format-grid">
@@ -199,7 +200,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
 
           <section className="strategy-section commentary-planner">
             <div className="strategy-section-head">
-              <div><span>{mode === "synthesis" ? "03" : "02"}</span><div><h3>{mode === "synthesis" ? "Tỷ trọng phân tích độc lập" : "Độ sâu phân tích"}</h3><p>{mode === "synthesis" ? "Giữ ranh giới rõ giữa nội dung nguồn và nhận định của tòa soạn." : "Điều chỉnh mức diễn giải, phản biện và thể hiện quan điểm."}</p></div></div>
+              <div><span>{mode === "synthesis" ? "03" : "02"}</span><div><h3>{mode === "synthesis" ? "Tỷ trọng phân tích độc lập" : "Mức độ định hướng quyết định"}</h3><p>{mode === "synthesis" ? "Giữ ranh giới rõ giữa nội dung nguồn và nhận định." : "Điều chỉnh độ sâu chẩn đoán, so sánh phương án và mức ưu tiên kiến nghị."}</p></div></div>
             </div>
             <div className="intensity-control">
               <div className="intensity-value">
@@ -219,7 +220,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
                   }}
                   aria-label={mode === "synthesis" ? "Tỷ trọng phân tích độc lập" : "Độ sâu phân tích"}
                 />
-                <div><span>{mode === "synthesis" ? "Bám nguồn" : "Giải thích"}</span><span>Cân bằng</span><span>{mode === "synthesis" ? "Chuyên sâu" : "Quan điểm"}</span></div>
+                <div><span>{mode === "synthesis" ? "Bám nguồn" : "Chẩn đoán"}</span><span>So sánh lựa chọn</span><span>{mode === "synthesis" ? "Chuyên sâu" : "Kiến nghị ưu tiên"}</span></div>
               </div>
             </div>
 
@@ -237,7 +238,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
 
           <section className="strategy-section">
             <div className="strategy-section-head">
-              <div><span>{mode === "synthesis" ? "04" : "03"}</span><div><h3>Tiêu đề làm việc</h3><p>Chọn một phương án hoặc sửa trực tiếp trước khi tạo đề cương.</p></div></div>
+              <div><span>{mode === "synthesis" ? "04" : "03"}</span><div><h3>{mode === "synthesis" ? "Tiêu đề làm việc" : "Tên bản tham vấn"}</h3><p>Chọn một phương án hoặc sửa trực tiếp trước khi tạo khung tham vấn.</p></div></div>
             </div>
             <div className="title-options">
               {plan.workingTitles.map((title, index) => (
@@ -245,13 +246,13 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
                   <span>{String(index + 1).padStart(2, "0")}</span><strong>{title}</strong><i>{plan.selectedTitle === title && <Check size={11} />}</i>
                 </button>
               ))}
-              <label><span>Chỉnh tiêu đề</span><input value={plan.selectedTitle} onChange={(event) => onChange({ selectedTitle: event.target.value })} /></label>
+              <label><span>{mode === "synthesis" ? "Chỉnh tiêu đề" : "Chỉnh tên bản tham vấn"}</span><input value={plan.selectedTitle} onChange={(event) => onChange({ selectedTitle: event.target.value })} /></label>
             </div>
           </section>
 
           <section className="strategy-section execution-plan">
             <div className="strategy-section-head">
-              <div><span>{mode === "synthesis" ? "05" : "04"}</span><div><h3>Chuỗi agent đề xuất</h3><p>Mỗi bước có đầu ra và điểm duyệt rõ ràng.</p></div></div>
+              <div><span>{mode === "synthesis" ? "05" : "04"}</span><div><h3>{mode === "synthesis" ? "Chuỗi agent đề xuất" : "Quy trình tham vấn đề xuất"}</h3><p>Mỗi bước có đầu ra và điểm duyệt rõ ràng.</p></div></div>
               <span className="token-estimate">≈ {number(plan.estimatedTotalTokens)} token</span>
             </div>
             <ol className="execution-timeline">
@@ -303,7 +304,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
             )}
 
             <div className="principles-box">
-              <strong><ShieldCheck size={14} /> Nguyên tắc biên tập</strong>
+              <strong><ShieldCheck size={14} /> {mode === "synthesis" ? "Nguyên tắc biên tập" : "Nguyên tắc tham vấn"}</strong>
               {plan.editorialPrinciples.map((principle) => <span key={principle}><Check size={11} /> {principle}</span>)}
             </div>
           </div>
@@ -316,7 +317,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
           <span><Settings2 size={14} /> Bạn vẫn có thể đổi chiến lược sau khi quay lại.</span>
           <button className="primary-cta compact" type="button" onClick={onApprove} disabled={busy || !plan.selectedTitle.trim()}>
             {busy ? <LoaderCircle className="spin" size={16} /> : <Target size={16} />}
-            {busy ? "Agent đang tạo đề cương…" : "Duyệt chiến lược & tạo đề cương"}
+            {busy ? "Agent đang soạn khung tham vấn…" : mode === "synthesis" ? "Duyệt chiến lược & tạo đề cương" : "Duyệt phương án & soạn bản tham vấn"}
             {!busy && <ArrowRight size={16} />}
           </button>
         </div>

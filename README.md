@@ -1,21 +1,20 @@
-# Editorial Intelligence Desk
+# Policy Advisory Intelligence Desk
 
-Giao diện thử nghiệm cho hệ thống AI agent hỗ trợ viết bài kinh tế quốc tế bằng tiếng Việt. Ứng dụng có hai quy trình độc lập:
+Hệ thống AI agent soạn bản tham vấn kinh tế–chính trị quốc tế bằng tiếng Việt cho lãnh đạo cấp sử dụng tương đương Thứ trưởng và đơn vị tham mưu liên ngành. Ứng dụng chỉ có một quy trình mặc định:
 
-1. **Tổng hợp / biên dịch có bình luận** — nhận nhiều nguồn, thiết lập mức độ bám sát và tách riêng bình luận biên tập.
-2. **Tự viết mới hoàn toàn** — đi từ editorial brief, lăng kính phân tích, đề cương đến bản thảo.
+`Nguồn hạt giống → nghiên cứu web độc lập → RAG lý thuyết IPE → tác động tới Việt Nam → phương án & đánh đổi → kiến nghị ưu tiên → thẩm định`
 
-Mỗi quy trình gồm 5 giai đoạn có kiểm soát:
+Giao diện tổng hợp/biên dịch và các kiểu bài báo đã được tắt. API `/api/generate` và `/api/plan` chỉ nhận mode `original` để tạo bản tham vấn mới từ nguồn.
 
-`Yêu cầu đầu ra → AI đề xuất chiến lược → Duyệt đề cương → Bản thảo → Kiểm định`
+Mỗi bản tham vấn gồm 5 giai đoạn có kiểm soát:
 
-AI planner xếp hạng dạng bài, đề xuất tiêu đề, mức phân tích và chuỗi agent. Hệ thống chỉ bắt đầu tạo nội dung sau khi người dùng duyệt chiến lược.
+`Vấn đề cần tham vấn → Chiến lược → Khung tham vấn → Bản tham vấn → Thẩm định`
 
-Trong workflow tổng hợp/biên dịch, nút **AI tự tìm nguồn phù hợp** dùng web search để cân bằng nguồn quốc tế và nguồn Việt Nam. Chỉ các URL có citation từ công cụ tìm kiếm mới được hiển thị; người dùng duyệt trước khi thêm. Kết quả tìm nguồn là metadata, không được coi là hệ thống đã đọc toàn văn.
+Nguồn người dùng cung cấp chỉ là hạt giống. Research agent tự tìm thêm nguồn quốc tế, nguồn Việt Nam và bằng chứng phản biện; URL chỉ được đưa vào registry khi Responses web search trả citation hợp lệ.
 
-Nút **Radar xu hướng** hỗ trợ ba cửa sổ 12 giờ, 7 ngày và 21 ngày để quét các tín hiệu kinh tế, thương mại và địa chính trị quốc tế, gom nhiều nguồn cùng sự kiện và đề xuất tối đa 5 chủ đề. Mỗi chủ đề cần ít nhất hai domain trích dẫn độc lập trước khi được đưa vào danh sách; người dùng chọn rồi mới điền vào brief tổng hợp hoặc viết mới.
+Nút **Radar xu hướng** hỗ trợ ba cửa sổ 12 giờ, 7 ngày và 21 ngày để quét các tín hiệu kinh tế, thương mại và địa chính trị quốc tế. Mỗi chủ đề cần ít nhất hai domain trích dẫn độc lập trước khi được đưa vào brief tham vấn.
 
-Cả hai workflow hỗ trợ APA 7, Harvard, Chicago Author–Date, IEEE, Vancouver và Chicago chú thích. Bài viết mới dùng research agent đa vòng: tự tìm nguồn quốc tế, nguồn Việt Nam và nguồn phản biện; không đặt hạn mức nguồn biên tập trên giao diện và dừng theo độ phủ/bão hòa. Các ngưỡng vòng và số nguồn trong env chỉ là guardrail vận hành để bảo vệ thời gian/chi phí.
+Hệ thống hỗ trợ APA 7, Harvard, Chicago Author–Date, IEEE, Vancouver và Chicago chú thích. Thư viện RAG IPE đóng nằm trong `lib/ai/ipe-theory-library.ts`; retriever chỉ dùng chủ đề, nhận định, địa lý và lăng kính đã duyệt, không dùng ghi chú nguồn không đáng tin cậy. Lý thuyết chỉ giải thích cơ chế; mọi sự kiện, số liệu, chính sách hiện hành và tác động thực chứng tới Việt Nam phải có citation `R…`.
 
 Giao diện dùng mô hình writing workspace ba vùng: điều hướng và lịch sử bài ở bên trái, brief/editor ở trung tâm, AI trợ lý theo ngữ cảnh cùng thống kê usage ở bên phải. Trên tablet và mobile, các vùng phụ tự thu gọn để ưu tiên nội dung đang viết.
 
@@ -30,7 +29,7 @@ Mở `http://localhost:3000`.
 
 ## API AI
 
-Bản hiện tại hỗ trợ hai provider: `mock` để chạy demo không phát sinh chi phí và `responses` để gọi Responses API tương thích OpenAI. Hệ thống không tự truy cập URL nguồn. Sao chép `.env.example` thành `.env.local` khi chạy provider thật tại máy.
+Bản hiện tại hỗ trợ hai provider: `mock` để chạy demo không phát sinh chi phí và `responses` để gọi Responses API tương thích OpenAI. Sao chép `.env.example` thành `.env.local` khi chạy provider thật tại máy.
 
 ```env
 AI_PROVIDER=responses
@@ -85,7 +84,7 @@ Tổng ngân sách lý thuyết là 270 giây, còn khoảng 30 giây cho việc
 
 Các endpoint AI có rate limit theo IP ở tầng ứng dụng để giảm nguy cơ lạm dụng khóa trên deployment công khai. Đây là lớp bảo vệ cơ bản theo từng instance; hệ thống sử dụng công khai dài hạn vẫn nên bổ sung đăng nhập hoặc rate limit lưu trữ tập trung.
 
-Khi chạy local, hệ thống dùng pipeline hai lượt: writer tạo bản thảo có citation marker, sau đó `AI_REVIEW_MODEL` hậu kiểm văn phong trên JSON trước khi render HTML. Guard phía server từ chối bản hậu kiểm nếu làm thay đổi số liệu, URL, mã nguồn hoặc cấu trúc section. Nếu lượt hậu kiểm lỗi, bản nháp lượt một vẫn được giữ nguyên.
+Khi chạy local, writer tạo bản tham vấn có citation marker, sau đó `AI_REVIEW_MODEL` thẩm định văn phong tham mưu trên JSON trước khi render HTML. Guard phía server từ chối bản thẩm định nếu làm thay đổi số liệu, URL, mã nguồn hoặc cấu trúc section. Nếu lượt thẩm định lỗi, bản làm việc lượt một vẫn được giữ nguyên.
 
 Research local có thể thu thập nhiều nguồn hơn số writer cần đọc trong một lần. `AI_WRITER_SOURCE_MAX` và `AI_WRITER_RESEARCH_NOTES_CHARS` thu gọn gói chuyển giao sang writer, nhưng thống kê research vẫn phản ánh toàn bộ tập nguồn đã tìm. Writer bài mới chạy ở `high`; nếu gateway từ chối trên local, hệ thống dùng research đã hoàn tất để thử lại bằng gói compact ở `medium`, rồi mới dùng cứu hộ JSON thuần ở `low`. Vercel không chạy chuỗi retry này để bảo toàn giới hạn 300 giây.
 

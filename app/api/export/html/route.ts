@@ -51,6 +51,12 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
+    if (body.article.provider === "live" && body.article.citationAudit?.status === "failed") {
+      return NextResponse.json(
+        { error: "Bản tham vấn còn câu có số liệu hoặc mốc định lượng chưa gắn citation R nên chưa thể xuất HTML." },
+        { status: 409 },
+      );
+    }
     const customTemplatePath = process.env.ARTICLE_MASTER_TEMPLATE_PATH;
     const master = customTemplatePath
       ? await readFile(/* turbopackIgnore: true */ customTemplatePath, "utf8")

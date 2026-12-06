@@ -18,8 +18,6 @@ import {
   Link2,
   LoaderCircle,
   LockKeyhole,
-  Newspaper,
-  PenLine,
   Plus,
   Radar,
   Save,
@@ -100,7 +98,14 @@ const DEFAULT_SOURCES: SourceInput[] = [
   },
 ];
 
-const LENSES = ["Kinh tế", "Thương mại", "Chính trị", "Doanh nghiệp", "Việt Nam"];
+const LENSES = [
+  "Địa kinh tế & quyền lực",
+  "Thể chế quốc tế",
+  "Phụ thuộc & bất cân xứng",
+  "Chuỗi giá trị toàn cầu",
+  "Lợi ích trong nước",
+  "Năng lực thực thi Việt Nam",
+];
 const CITATION_STYLES: Array<{ value: CitationStyle; label: string }> = [
   { value: "apa7", label: "APA 7" },
   { value: "harvard", label: "Harvard" },
@@ -110,19 +115,18 @@ const CITATION_STYLES: Array<{ value: CitationStyle; label: string }> = [
   { value: "footnote", label: "Chicago chú thích" },
 ];
 
-const SYNTHESIS_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
-const ORIGINAL_STEPS = ["Yêu cầu", "Chiến lược", "Đề cương", "Bản thảo", "Kiểm định"];
+const ORIGINAL_STEPS = ["Vấn đề", "Chiến lược", "Khung tham vấn", "Bản tham vấn", "Thẩm định"];
 const TREND_PERIODS: Record<TrendScanResponse["window"]["hours"], string> = {
   12: "Diễn biến 12 giờ qua và triển vọng ngắn hạn",
   168: "Diễn biến 7 ngày qua và triển vọng ngắn hạn",
   504: "Diễn biến 21 ngày qua và triển vọng ngắn–trung hạn",
 };
 const STAGE_LABELS: Record<WorkflowStage, string> = {
-  brief: "Yêu cầu đầu ra",
-  strategy: "Chiến lược biên tập",
-  outline: "Đề cương bài viết",
-  draft: "Bản thảo",
-  review: "Kiểm định",
+  brief: "Vấn đề cần tham vấn",
+  strategy: "Chiến lược tham vấn",
+  outline: "Khung tham vấn",
+  draft: "Bản tham vấn",
+  review: "Thẩm định",
 };
 
 function classNames(...values: Array<string | false | null | undefined>) {
@@ -170,7 +174,7 @@ async function planStrategy(payload: GenerateRequest): Promise<EditorialPlan> {
 }
 
 export function EditorialStudio() {
-  const [mode, setMode] = useState<EditorialMode>("synthesis");
+  const mode: EditorialMode = "original";
   const [sources, setSources] = useState<SourceInput[]>(DEFAULT_SOURCES);
   const [synthesisTitle, setSynthesisTitle] = useState("");
   const [synthesisAngle, setSynthesisAngle] = useState("Tác động và hàm ý đối với Việt Nam");
@@ -189,11 +193,11 @@ export function EditorialStudio() {
   const [originalTitle, setOriginalTitle] = useState("");
   const [topic, setTopic] = useState("Tái cấu trúc thương mại toàn cầu và vị thế của Việt Nam");
   const [thesis, setThesis] = useState("");
-  const [audience, setAudience] = useState("Doanh nghiệp, nhà hoạch định chính sách và độc giả chuyên ngành");
+  const [audience, setAudience] = useState("Lãnh đạo cấp Thứ trưởng và đơn vị tham mưu liên ngành của Bộ/ngành");
   const [geography, setGeography] = useState("Việt Nam, ASEAN và các nền kinh tế lớn");
   const [period, setPeriod] = useState("Hiện tại và triển vọng 12 tháng tới");
-  const [articleType, setArticleType] = useState("Để AI đề xuất");
-  const [lenses, setLenses] = useState<string[]>(["Kinh tế", "Thương mại", "Việt Nam"]);
+  const [articleType] = useState("Bản tham vấn chính sách cấp lãnh đạo");
+  const [lenses, setLenses] = useState<string[]>(["Địa kinh tế & quyền lực", "Chuỗi giá trị toàn cầu", "Năng lực thực thi Việt Nam"]);
   const [evidenceNotes, setEvidenceNotes] = useState("");
   const [originalLength, setOriginalLength] = useState(1800);
   const [originalCitationStyle, setOriginalCitationStyle] = useState<CitationStyle>("apa7");
@@ -234,13 +238,11 @@ export function EditorialStudio() {
     return () => { cancelled = true; };
   }, []);
 
-  const activeState = mode === "synthesis" ? synthesisState : originalState;
-  const activeResult = mode === "synthesis" ? synthesisResult : originalResult;
-  const activePlan = mode === "synthesis" ? synthesisPlan : originalPlan;
-  const activeStage = mode === "synthesis" ? synthesisStage : originalStage;
-  const currentTitle = mode === "synthesis"
-    ? synthesisPlan?.selectedTitle || synthesisTitle || "Bài tổng hợp mới"
-    : originalPlan?.selectedTitle || originalTitle || topic || "Bài viết mới";
+  const activeState = originalState;
+  const activeResult = originalResult;
+  const activePlan = originalPlan;
+  const activeStage = originalStage;
+  const currentTitle = originalPlan?.selectedTitle || originalTitle || topic || "Bản tham vấn mới";
 
   const activeStep = useMemo(() => {
     const stageIndex: Record<WorkflowStage, number> = {
@@ -328,7 +330,7 @@ export function EditorialStudio() {
       setSynthesisStage("strategy");
       setSynthesisState("idle");
       addTokenUsage(plan.usage);
-      showNotice("AI planner đã đề xuất chiến lược biên tập");
+      showNotice("AI planner đã đề xuất chiến lược tham vấn");
     } catch (caught) {
       setSynthesisState("error");
       setError(caught instanceof Error ? caught.message : "Không thể đề xuất chiến lược.");
@@ -344,7 +346,7 @@ export function EditorialStudio() {
       setOriginalStage("strategy");
       setOriginalState("idle");
       addTokenUsage(plan.usage);
-      showNotice("AI planner đã đề xuất chiến lược biên tập");
+      showNotice("AI planner đã đề xuất chiến lược tham vấn");
     } catch (caught) {
       setOriginalState("error");
       setError(caught instanceof Error ? caught.message : "Không thể đề xuất chiến lược.");
@@ -394,7 +396,7 @@ export function EditorialStudio() {
       setOriginalState("done");
       setOriginalStage("outline");
       addUsage(result);
-      showNotice("Đề cương mô phỏng đã sẵn sàng");
+      showNotice("Khung tham vấn và bản làm việc đã sẵn sàng");
     } catch (caught) {
       setOriginalState("error");
       setError(caught instanceof Error ? caught.message : "Không thể tạo đề cương.");
@@ -442,55 +444,23 @@ export function EditorialStudio() {
     showNotice(`Đã thêm ${discovered.length} nguồn AI đề xuất vào brief`);
   };
 
-  const applyTrendingTopic = (trend: TrendingTopic, targetMode: EditorialMode, trendWindow: TrendScanResponse["window"]) => {
-    setMode(targetMode);
-    if (targetMode === "synthesis") {
-      setSynthesisTitle(trend.title);
-      setSynthesisAngle(trend.vietnamAngle || trend.whyItMatters);
-      setSynthesisStage("brief");
-      setSynthesisPlan(null);
-      setSynthesisResult(null);
-      setSources((current) => {
-        const retained = current.filter((source) => source.content.trim() && !/^https?:\/\/\S+$/i.test(source.content.trim()));
-        const existing = new Set(retained.map((source) => source.content));
-        const additions: SourceInput[] = trend.citations
-          .filter((citation) => !existing.has(citation.url))
-          .slice(0, Math.max(0, 8 - retained.length))
-          .map((citation) => ({
-            id: `trend-${citation.id}`,
-            label: citation.title,
-            kind: "url",
-            content: citation.url,
-            origin: "discovery",
-            scope: citation.domain.endsWith(".vn") ? "vietnam" : "international",
-            publisher: citation.publisher,
-            sourceType: "news",
-            snippet: trend.summary,
-            reliabilityScore: trend.confidence === "high" ? 84 : 76,
-          }));
-        return [...retained, ...additions];
-      });
-    } else {
-      setOriginalTitle(trend.title);
-      setTopic(trend.title);
-      setThesis(trend.vietnamAngle || trend.whyItMatters);
-      setGeography(trend.regions.join(", ") || "Quốc tế và Việt Nam");
-      setPeriod(TREND_PERIODS[trendWindow.hours]);
-      setArticleType("Giải mã sự kiện");
-      setEvidenceNotes([
-        "NGUỒN GỢI Ý BAN ĐẦU TỪ RADAR — KHÔNG GIỚI HẠN PHẠM VI NGHIÊN CỨU",
-        ...trend.citations.map((citation) => `${citation.publisher}: ${citation.title} — ${citation.url}`),
-        "Yêu cầu agent tiếp tục tìm nguồn quốc tế, nguồn Việt Nam và bằng chứng phản biện độc lập ngoài danh sách trên.",
-      ].join("\n"));
-      setOriginalStage("brief");
-      setOriginalPlan(null);
-      setOriginalResult(null);
-    }
+  const applyTrendingTopic = (trend: TrendingTopic, trendWindow: TrendScanResponse["window"]) => {
+    setOriginalTitle(trend.title);
+    setTopic(trend.title);
+    setThesis(trend.vietnamAngle || trend.whyItMatters);
+    setGeography(trend.regions.join(", ") || "Quốc tế và Việt Nam");
+    setPeriod(TREND_PERIODS[trendWindow.hours]);
+    setEvidenceNotes([
+      "NGUỒN HẠT GIỐNG TỪ RADAR — KHÔNG GIỚI HẠN PHẠM VI NGHIÊN CỨU",
+      ...trend.citations.map((citation) => `${citation.publisher}: ${citation.title} — ${citation.url}`),
+      "Tiếp tục tìm nguồn quốc tế, nguồn Việt Nam và bằng chứng phản biện độc lập ngoài danh sách trên.",
+    ].join("\n"));
+    setOriginalStage("brief");
+    setOriginalPlan(null);
+    setOriginalResult(null);
     setTrendingOpen(false);
     setError("");
-    showNotice(targetMode === "synthesis"
-      ? "Đã thêm URL gợi ý; hãy dán nội dung hoặc trích đoạn trước khi tổng hợp"
-      : "Đã điền chủ đề và nguồn hạt giống; AI sẽ tiếp tục tự tìm nguồn độc lập");
+    showNotice("Đã điền vấn đề và nguồn hạt giống; AI sẽ tiếp tục tìm nguồn độc lập để soạn bản tham vấn");
   };
 
   const removeSource = (id: string) => {
@@ -520,18 +490,15 @@ export function EditorialStudio() {
       multi_source_synthesis: "Tổng hợp phân tích đa nguồn",
       debate_digest: "Đối chiếu tranh luận quốc tế",
       annotated_policy_update: "Giải nghĩa cập nhật chính sách",
-      policy_analysis: "Phân tích chính sách quốc tế",
-      issue_explainer: "Giải mã sự kiện kinh tế–chính trị",
-      scenario_analysis: "Phân tích kịch bản quốc tế",
-      analytical_oped: "Bình luận kinh tế–chính trị quốc tế",
+      policy_advisory: "Tham vấn chính sách cấp lãnh đạo",
     };
     const response = await fetch("/api/export/html", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         article: activeResult,
-        category: activePlan ? formatLabels[activePlan.selectedFormatId] || "Phân tích Kinh tế–Chính trị Quốc tế" : "Phân tích Kinh tế–Chính trị Quốc tế",
-        author: "Ban Biên tập Kinh tế Quốc tế",
+        category: activePlan ? formatLabels[activePlan.selectedFormatId] || "Tham vấn Kinh tế–Chính trị Quốc tế" : "Tham vấn Kinh tế–Chính trị Quốc tế",
+        author: "Tổ chuyên gia tham vấn chính sách",
         publishedAt: new Date().toISOString(),
         keywords: activePlan?.selectedAspects?.length ? activePlan.selectedAspects : mode === "original" ? lenses : commentaryAspects,
         citationStyle: activeResult.citationStyle,
@@ -580,8 +547,6 @@ export function EditorialStudio() {
   return (
     <main className={classNames("app-shell", `mode-${mode}`)}>
       <AppSidebar
-        mode={mode}
-        setMode={setMode}
         history={history}
         onApi={() => setApiModalOpen(true)}
         onTrending={() => setTrendingOpen(true)}
@@ -592,10 +557,10 @@ export function EditorialStudio() {
         <header className="app-header">
           <div className="document-heading">
             <span className="document-mode-icon" aria-hidden="true">
-              {mode === "synthesis" ? <Languages size={17} /> : <PenLine size={17} />}
+              <Target size={17} />
             </span>
             <div>
-              <p><span>Bản nháp</span><ChevronRight size={12} />{STAGE_LABELS[activeStage]}</p>
+              <p><span>Tham vấn chính sách</span><ChevronRight size={12} />{STAGE_LABELS[activeStage]}</p>
               <h1>{currentTitle}</h1>
             </div>
           </div>
@@ -620,74 +585,15 @@ export function EditorialStudio() {
           </div>
         </header>
 
-        <section className="mode-selector" aria-label="Chọn quy trình biên tập">
-          <button
-            className={classNames("mode-tab", mode === "synthesis" && "active")}
-            type="button"
-            onClick={() => setMode("synthesis")}
-            aria-pressed={mode === "synthesis"}
-          >
-            <span className="mode-number">01</span>
-            <span className="mode-icon"><Languages size={22} /></span>
-            <span className="mode-copy"><strong>Tổng hợp / biên dịch</strong><small>Nguồn → phân tích → bình luận</small></span>
-          </button>
-
-          <button
-            className={classNames("mode-tab", mode === "original" && "active")}
-            type="button"
-            onClick={() => setMode("original")}
-            aria-pressed={mode === "original"}
-          >
-            <span className="mode-number">02</span>
-            <span className="mode-icon"><PenLine size={22} /></span>
-            <span className="mode-copy"><strong>Viết mới hoàn toàn</strong><small>Brief → luận điểm → bản thảo</small></span>
-          </button>
-        </section>
-
         <div className="studio-grid">
         <section className="workspace">
-          <WorkspaceIntro mode={mode} />
+          <WorkspaceIntro />
           <WorkflowSteps
-            labels={mode === "synthesis" ? SYNTHESIS_STEPS : ORIGINAL_STEPS}
+            labels={ORIGINAL_STEPS}
             activeStep={activeStep}
           />
 
-          {mode === "synthesis" && synthesisStage === "strategy" && synthesisPlan ? (
-            <StrategyRoom
-              mode="synthesis"
-              plan={synthesisPlan}
-              onChange={(patch) => setSynthesisPlan((current) => current ? { ...current, ...patch } : current)}
-              onBack={() => { setSynthesisStage("brief"); setSynthesisState("idle"); }}
-              onApprove={runSynthesis}
-              busy={synthesisState === "running"}
-            />
-          ) : mode === "synthesis" ? (
-            <SynthesisWorkspace
-              stage={synthesisStage}
-              sources={sources}
-              updateSource={updateSource}
-              addSource={addSource}
-              onDiscover={() => setDiscoveryOpen(true)}
-              removeSource={removeSource}
-              workingTitle={synthesisTitle}
-              setWorkingTitle={setSynthesisTitle}
-              angle={synthesisAngle}
-              setAngle={setSynthesisAngle}
-              fidelity={fidelity}
-              setFidelity={setFidelity}
-              commentaryRatio={commentaryRatio}
-              setCommentaryRatio={setCommentaryRatio}
-              targetLength={synthesisLength}
-              setTargetLength={setSynthesisLength}
-              audience={synthesisAudience}
-              setAudience={setSynthesisAudience}
-              citationStyle={synthesisCitationStyle}
-              setCitationStyle={setSynthesisCitationStyle}
-              state={synthesisState}
-              result={synthesisResult}
-              onPlan={requestSynthesisPlan}
-            />
-          ) : originalStage === "strategy" && originalPlan ? (
+          {originalStage === "strategy" && originalPlan ? (
             <StrategyRoom
               mode="original"
               plan={originalPlan}
@@ -711,8 +617,6 @@ export function EditorialStudio() {
               setGeography={setGeography}
               period={period}
               setPeriod={setPeriod}
-              articleType={articleType}
-              setArticleType={setArticleType}
               lenses={lenses}
               toggleLens={toggleLens}
               evidenceNotes={evidenceNotes}
@@ -753,7 +657,6 @@ export function EditorialStudio() {
         </section>
 
         <TokenSidebar
-          mode={mode}
           stage={activeStage}
           state={activeState}
           usage={usage}
@@ -774,7 +677,7 @@ export function EditorialStudio() {
           onImport={importDiscoveredSources}
         />
       )}
-      {trendingOpen && <TrendingTopicsModal initialMode={mode} onClose={() => setTrendingOpen(false)} onApply={applyTrendingTopic} />}
+      {trendingOpen && <TrendingTopicsModal onClose={() => setTrendingOpen(false)} onApply={applyTrendingTopic} />}
 
       {notice && (
         <div className="toast" role="status">
@@ -786,15 +689,11 @@ export function EditorialStudio() {
 }
 
 function AppSidebar({
-  mode,
-  setMode,
   history,
   onApi,
   onTrending,
   apiLive,
 }: {
-  mode: EditorialMode;
-  setMode: (mode: EditorialMode) => void;
   history: HistoryItem[];
   onApi: () => void;
   onTrending: () => void;
@@ -803,35 +702,23 @@ function AppSidebar({
   return (
     <aside className="app-sidebar">
       <div className="sidebar-brand">
-        <span className="sidebar-logo" aria-hidden="true">EI</span>
-        <div><strong>Editorial AI</strong><small>VCCI workspace</small></div>
+        <span className="sidebar-logo" aria-hidden="true">PA</span>
+        <div><strong>Policy Advisory AI</strong><small>VCCI decision support</small></div>
       </div>
 
       <button className="sidebar-trending" type="button" onClick={onTrending} title="Quét chủ đề theo 12 giờ, 7 ngày hoặc 21 ngày"><span><Radar size={18} /></span><div><strong>Radar xu hướng</strong><small>12h · 7 ngày · 21 ngày</small></div><b>LIVE</b></button>
 
-      <nav className="workflow-nav" aria-label="Không gian viết bài">
-        <p className="sidebar-label">Quy trình viết</p>
+      <nav className="workflow-nav" aria-label="Không gian tham vấn chính sách">
+        <p className="sidebar-label">Sản phẩm mặc định</p>
         <button
           type="button"
-          className={mode === "synthesis" ? "active" : ""}
-          onClick={() => setMode("synthesis")}
-          aria-pressed={mode === "synthesis"}
-          title="Tổng hợp / biên dịch"
+          className="active"
+          aria-pressed="true"
+          title="Bản tham vấn chính sách cấp lãnh đạo"
         >
-          <span><Languages size={18} /></span>
-          <div><strong>Tổng hợp / biên dịch</strong><small>Dựa trên nguồn</small></div>
+          <span><Target size={18} /></span>
+          <div><strong>Tham vấn chính sách</strong><small>Nguồn → IPE → phương án → kiến nghị</small></div>
           <kbd>01</kbd>
-        </button>
-        <button
-          type="button"
-          className={mode === "original" ? "active" : ""}
-          onClick={() => setMode("original")}
-          aria-pressed={mode === "original"}
-          title="Viết mới hoàn toàn"
-        >
-          <span><PenLine size={18} /></span>
-          <div><strong>Viết mới hoàn toàn</strong><small>Từ editorial brief</small></div>
-          <kbd>02</kbd>
         </button>
       </nav>
 
@@ -841,7 +728,7 @@ function AppSidebar({
           <ul>
             {history.slice(0, 4).map((item) => (
               <li key={item.id}>
-                <span>{item.mode === "synthesis" ? "TH" : "VM"}</span>
+                <span>TV</span>
                 <div><strong>{item.title}</strong><small>{item.time} · {formatNumber(item.tokens)} token</small></div>
               </li>
             ))}
@@ -860,22 +747,17 @@ function AppSidebar({
   );
 }
 
-function WorkspaceIntro({ mode }: { mode: EditorialMode }) {
-  const synthesis = mode === "synthesis";
+function WorkspaceIntro() {
   return (
     <div className="workspace-intro">
       <div>
-        <p className="eyebrow">Phòng biên tập {synthesis ? "01" : "02"}</p>
-        <h2>{synthesis ? "Biên dịch có quan điểm, tổng hợp có truy vết" : "Xây luận điểm trước, viết bản thảo sau"}</h2>
-        <p>
-          {synthesis
-            ? "Đưa nhiều nguồn quốc tế vào một bài tiếng Việt mạch lạc, phân tách rõ nội dung gốc và bình luận biên tập."
-            : "Biến một brief biên tập thành góc tiếp cận, đề cương và bài phân tích mới dành cho độc giả Việt Nam."}
-        </p>
+        <p className="eyebrow">Phòng tham vấn chính sách</p>
+        <h2>Từ sự kiện quốc tế đến lựa chọn và kiến nghị cho Việt Nam</h2>
+        <p>AI kiểm chứng nguồn, truy hồi khung IPE, phân tích kênh tác động và soạn bản tham vấn phục vụ quyết định cấp lãnh đạo.</p>
       </div>
       <div className="workspace-badge">
-        {synthesis ? <Globe2 size={18} /> : <Sparkles size={18} />}
-        <span>{synthesis ? "Source-led" : "Brief-led"}</span>
+        <Target size={18} />
+        <span>Decision-led</span>
       </div>
     </div>
   );
@@ -1115,8 +997,6 @@ type OriginalWorkspaceProps = {
   setGeography: (value: string) => void;
   period: string;
   setPeriod: (value: string) => void;
-  articleType: string;
-  setArticleType: (value: string) => void;
   lenses: string[];
   toggleLens: (value: string) => void;
   evidenceNotes: string;
@@ -1147,8 +1027,6 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
     setGeography,
     period,
     setPeriod,
-    articleType,
-    setArticleType,
     lenses,
     toggleLens,
     evidenceNotes,
@@ -1169,24 +1047,24 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
       {stage === "brief" && <div className="input-grid original-grid">
         <Panel
           icon={<Target size={18} />}
-          title="Editorial brief"
-          description="Xác định câu hỏi và luận điểm trước khi hệ thống đề xuất cấu trúc bài."
+          title="Brief tham vấn lãnh đạo"
+          description="Xác định vấn đề cần quyết định, phạm vi thẩm quyền và kết quả tham vấn mong muốn."
           badge="Bắt buộc"
         >
           <label>
-            <span>Tiêu đề làm việc</span>
-            <input value={workingTitle} onChange={(event) => setWorkingTitle(event.target.value)} placeholder="Có thể để trống để AI đề xuất" />
+            <span>Tên bản tham vấn</span>
+            <input value={workingTitle} onChange={(event) => setWorkingTitle(event.target.value)} placeholder="Có thể để trống để AI đề xuất tên hành chính–chính sách" />
           </label>
           <label>
-            <span>Chủ đề trung tâm</span>
+            <span>Vấn đề cần tham vấn</span>
             <textarea className="topic-input" rows={3} value={topic} onChange={(event) => setTopic(event.target.value)} />
           </label>
           <label>
-            <span>Luận điểm dự kiến</span>
-            <textarea rows={3} value={thesis} onChange={(event) => setThesis(event.target.value)} placeholder="Bài viết cần chứng minh hoặc phản biện điều gì?" />
+            <span>Nhận định chiến lược cần kiểm chứng</span>
+            <textarea rows={3} value={thesis} onChange={(event) => setThesis(event.target.value)} placeholder="Điều gì đang thay đổi, cơ chế nào tác động tới Việt Nam và quyết định nào cần cân nhắc?" />
           </label>
           <label>
-            <span>Độc giả mục tiêu</span>
+            <span>Cấp nhận tham vấn / cơ quan sử dụng</span>
             <textarea rows={2} value={audience} onChange={(event) => setAudience(event.target.value)} />
           </label>
           <div className="two-fields">
@@ -1203,22 +1081,11 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
 
         <Panel
           icon={<LayoutList size={18} />}
-          title="Thiết kế bài viết"
-          description="Chọn lăng kính phân tích và yêu cầu bằng chứng cho bản thảo mới."
+          title="Thiết kế sản phẩm tham vấn"
+          description="Sản phẩm mặc định là bản tham vấn cấp lãnh đạo; chọn lăng kính và yêu cầu bằng chứng."
         >
-          <label>
-            <span>Định hướng ban đầu</span>
-            <select value={articleType} onChange={(event) => setArticleType(event.target.value)}>
-              <option>Để AI đề xuất</option>
-              <option>Phân tích chính sách</option>
-              <option>Giải mã sự kiện</option>
-              <option>Triển vọng thị trường</option>
-              <option>Bình luận kinh tế quốc tế</option>
-            </select>
-          </label>
-
           <fieldset className="field-group">
-            <legend>Lăng kính phân tích</legend>
+            <legend>Lăng kính IPE và thực thi</legend>
             <div className="chip-group">
               {LENSES.map((lens) => (
                 <button key={lens} type="button" className={lenses.includes(lens) ? "active" : ""} onClick={() => toggleLens(lens)}>
@@ -1255,12 +1122,17 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
 
           <div className="quality-note">
             <BookOpenCheck size={18} />
-            <div><strong>AI tự nghiên cứu mở rộng — không bị khóa vào nguồn đầu vào</strong><span>Agent dùng nguồn bạn cung cấp làm hạt giống, sau đó tự tra thêm nguồn quốc tế, Việt Nam và quan điểm trái chiều theo từng luận điểm; chỉ dừng khi đủ độ phủ hoặc nguồn mới không còn bổ sung đáng kể.</span></div>
+            <div><strong>RAG IPE + nghiên cứu nguồn độc lập</strong><span>AI dùng nguồn đầu vào làm hạt giống, tìm thêm bằng chứng quốc tế/Việt Nam, rồi truy hồi khung IPE phù hợp. Lý thuyết giải thích cơ chế; sự kiện, số liệu và tác động thực chứng phải có citation.</span></div>
+          </div>
+
+          <div className="quality-note">
+            <Target size={18} />
+            <div><strong>Cấu trúc mặc định phục vụ quyết định</strong><span>Nhận định điều hành → bằng chứng then chốt → cơ chế IPE → tác động tới Việt Nam → kịch bản → phương án và đánh đổi → kiến nghị ưu tiên → lộ trình, rủi ro và chỉ báo.</span></div>
           </div>
 
           <button className="primary-cta" type="button" onClick={onPlan} disabled={state === "planning" || !topic.trim()}>
             {state === "planning" ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
-            {state === "planning" ? "AI đang phân tích brief…" : "Phân tích yêu cầu & đề xuất chiến lược"}
+            {state === "planning" ? "AI đang phân tích vấn đề…" : "Phân tích vấn đề & đề xuất chiến lược tham vấn"}
             {state !== "planning" && <ArrowRight size={17} />}
           </button>
         </Panel>
@@ -1271,16 +1143,16 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
           <div className="result-toolbar">
             <div>
               <p className="eyebrow">Bản làm việc</p>
-              <h3>{view === "outline" ? "Đề cương có thể biên tập" : "Bản thảo tạp chí"}</h3>
+               <h3>{view === "outline" ? "Khung tham vấn" : "Bản tham vấn chính sách"}</h3>
             </div>
             <div className="result-toolbar-actions">
               <ReviewStatusBadge result={result} />
               <div className="view-switcher">
                 <button type="button" className={view === "outline" ? "active" : ""} onClick={() => setView("outline")}>
-                  <LayoutList size={15} /> Đề cương
+                   <LayoutList size={15} /> Khung tham vấn
                 </button>
                 <button type="button" className={view === "draft" ? "active" : ""} onClick={() => setView("draft")}>
-                  <FileText size={15} /> Bản thảo
+                   <FileText size={15} /> Bản tham vấn
                 </button>
               </div>
             </div>
@@ -1296,8 +1168,8 @@ function OriginalWorkspace(props: OriginalWorkspaceProps) {
           state={state}
           result={null}
           mode="original"
-          emptyTitle="Đề cương sẽ được xây từ brief của bạn"
-          emptyDescription="Hệ thống đề xuất góc tiếp cận, chuỗi luận điểm và các dữ kiện cần kiểm chứng trước khi viết toàn văn."
+          emptyTitle="Khung tham vấn sẽ được xây từ vấn đề và nguồn hạt giống"
+          emptyDescription="Hệ thống xây chuỗi sự kiện – cơ chế IPE – tác động Việt Nam – phương án – kiến nghị – điều kiện thực thi."
         />
       )}
     </>
@@ -1321,10 +1193,10 @@ function Panel({ icon, title, description, badge, children }: { icon: ReactNode;
 
 function ReviewStatusBadge({ result }: { result: GenerateResponse }) {
   const label = result.review.status === "passed"
-    ? "Đã hậu kiểm văn phong"
+    ? "Đã thẩm định bản tham vấn"
     : result.review.status === "failed"
-      ? "Hậu kiểm chưa hoàn tất"
-      : "Hậu kiểm bị bỏ qua";
+      ? "Thẩm định chưa hoàn tất"
+      : "Thẩm định bị bỏ qua";
   return (
     <span className={`review-status ${result.review.status}`} title={result.review.note || label}>
       {result.review.status === "passed" ? <ShieldCheck size={13} /> : <CircleAlert size={13} />}
@@ -1341,9 +1213,9 @@ function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { st
         <div className="processing-orbit"><Bot size={30} /><span /><span /></div>
         <p className="eyebrow">{planning ? "AI planner đang phân tích" : "Agent đang phối hợp"}</p>
         <h3>{planning
-          ? "Đang xếp hạng dạng bài và thiết kế chuỗi agent…"
-          : mode === "synthesis" ? "Đọc nguồn, đối chiếu và dựng bình luận…" : "Xây góc tiếp cận và chuỗi luận điểm…"}</h3>
-        <p>{planning ? "Hệ thống chỉ đề xuất chiến lược; chưa bắt đầu viết nội dung." : "Quá trình đọc nguồn, viết và hậu kiểm có thể mất vài phút."}</p>
+          ? "Đang thiết kế chiến lược tham vấn và chuỗi agent…"
+          : "Đang kiểm chứng nguồn, truy hồi IPE và soạn phương án chính sách…"}</h3>
+        <p>{planning ? "Hệ thống đang xác định vấn đề quyết định, khung phân tích và tiêu chí kiến nghị." : "Quá trình nghiên cứu nguồn, soạn tham vấn và thẩm định có thể mất vài phút."}</p>
       </section>
     );
   }
@@ -1354,7 +1226,7 @@ function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { st
         <div className="result-toolbar">
           <div>
             <p className="eyebrow">{result.provider === "live" ? "Bản thảo từ Live AI" : "Bản thảo mô phỏng"}</p>
-            <h3>{mode === "synthesis" ? "Bản tổng hợp & bình luận" : "Bản thảo mới"}</h3>
+            <h3>{mode === "synthesis" ? "Bản tổng hợp & bình luận" : "Bản tham vấn chính sách"}</h3>
           </div>
           <div className="result-toolbar-actions">
             <ReviewStatusBadge result={result} />
@@ -1369,16 +1241,16 @@ function ResultStage({ state, result, mode, emptyTitle, emptyDescription }: { st
   return (
     <section className="result-stage empty-state">
       <div className="empty-illustration" aria-hidden="true">
-        {mode === "synthesis" ? <Languages size={30} /> : <Newspaper size={30} />}
+        {mode === "synthesis" ? <Languages size={30} /> : <Target size={30} />}
         <span>AI</span>
       </div>
-      <p className="eyebrow">Không gian bản thảo</p>
+      <p className="eyebrow">Không gian tham vấn</p>
       <h3>{emptyTitle}</h3>
       <p>{emptyDescription}</p>
       <div className="empty-checks">
-        <span><Check size={13} /> Không trộn lẫn nguồn và bình luận</span>
-        <span><Check size={13} /> Luôn có cảnh báo kiểm chứng</span>
-        <span><Check size={13} /> Sẵn sàng cắm API sau</span>
+        <span><Check size={13} /> Tách dữ kiện, lý thuyết và kiến nghị</span>
+        <span><Check size={13} /> Sự kiện thực chứng luôn có citation</span>
+        <span><Check size={13} /> Kiến nghị có ưu tiên và điều kiện</span>
       </div>
     </section>
   );
@@ -1389,7 +1261,7 @@ function OutlineBoard({ result, onContinue }: { result: GenerateResponse; onCont
     <div className="outline-board">
       <div className="outline-heading">
         <div>
-          <span className="document-label">Đề xuất tiêu đề</span>
+          <span className="document-label">Tên bản tham vấn</span>
           <h4>{result.title}</h4>
           <p>{result.dek}</p>
         </div>
@@ -1399,15 +1271,15 @@ function OutlineBoard({ result, onContinue }: { result: GenerateResponse; onCont
         {result.outline.map((item, index) => (
           <li key={item}>
             <span>{String(index + 1).padStart(2, "0")}</span>
-            <div><strong>{item}</strong><small>Luận điểm cần bổ sung dữ kiện và dẫn chứng trước khi xuất bản.</small></div>
+            <div><strong>{item}</strong><small>Phần tham vấn cần gắn bằng chứng, cơ chế và hàm ý quyết định.</small></div>
             <FileCheck2 size={16} />
           </li>
         ))}
       </ol>
       <div className="outline-footer">
-        <div><CircleAlert size={16} /><span>Đề cương đang ở chế độ mô phỏng, chưa được kiểm chứng.</span></div>
+        <div><CircleAlert size={16} /><span>Kiểm tra thứ tự ưu tiên, thẩm quyền và bằng chứng trước khi trình.</span></div>
         <button type="button" className="primary-cta compact" onClick={onContinue}>
-          Viết bản thảo mô phỏng <ArrowRight size={16} />
+          Mở bản tham vấn <ArrowRight size={16} />
         </button>
       </div>
     </div>
@@ -1418,11 +1290,11 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
   return (
     <article className="article-preview">
       <header>
-        <span className="article-section">Kinh tế quốc tế • Bản nháp</span>
+        <span className="article-section">Tham vấn kinh tế chính trị quốc tế • Bản làm việc</span>
         <h2>{result.title}</h2>
         <p className="article-dek">{result.dek}</p>
         <div className="article-meta">
-          <span>Ban biên tập</span><span>•</span><span>Đọc khoảng {Math.max(4, Math.round(result.sections.reduce((sum, section) => sum + section.body.length, 0) / 850))} phút</span><span>•</span><span>{result.review.model}</span>
+          <span>Đơn vị tham mưu</span><span>•</span><span>Đọc khoảng {Math.max(4, Math.round(result.sections.reduce((sum, section) => sum + section.body.length, 0) / 850))} phút</span><span>•</span><span>{result.review.model}</span>
         </div>
       </header>
       <div className="article-body">
@@ -1433,6 +1305,17 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
           </section>
         ))}
       </div>
+      {result.analysisFramework && (
+        <aside className="citation-box">
+          <h4><BookOpenCheck size={15} /> Khung phân tích IPE đã truy hồi</h4>
+          {result.analysisFramework.theories.map((theory, index) => (
+            <div key={theory.id}>
+              <span>{index + 1}</span>
+              <p><strong>{theory.name}</strong><small>{theory.role === "primary" ? "Khung chính" : theory.role === "complementary" ? "Khung bổ trợ" : "Khung phản biện"} · {theory.canonicalAttribution}</small></p>
+            </div>
+          ))}
+        </aside>
+      )}
       {result.citations.length > 0 && (
         <aside className="citation-box">
           <h4><Link2 size={15} /> Tài liệu tham khảo · {CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle}</h4>
@@ -1451,42 +1334,38 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
       )}
       <div className="warning-box">
         <CircleAlert size={17} />
-        <div><strong>Kiểm định trước khi xuất bản</strong>{result.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>
+        <div><strong>Thẩm định trước khi trình lãnh đạo</strong>{result.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>
       </div>
     </article>
   );
 }
 
-function TokenSidebar({ mode, stage, state, usage, providerStatus }: { mode: EditorialMode; stage: WorkflowStage; state: RunState; usage: SessionUsage; providerStatus: ProviderStatus }) {
+function TokenSidebar({ stage, state, usage, providerStatus }: { stage: WorkflowStage; state: RunState; usage: SessionUsage; providerStatus: ProviderStatus }) {
   const [panel, setPanel] = useState<"assistant" | "usage">("assistant");
   const budget = 1_000_000;
   const progress = Math.min(100, (usage.total / budget) * 100);
   const progressStyle = { "--usage-progress": `${progress}%` } as CSSProperties;
-  const agentNames = mode === "synthesis"
-    ? ["Source Reader", "Translator", "Policy Analyst", "Editor", "Fact-checker"]
-    : ["Researcher", "Angle Strategist", "Writer", "Editor", "Fact-checker"];
+  const agentNames = ["Evidence Analyst", "IPE Retriever", "Vietnam Impact Analyst", "Senior Policy Adviser", "Red Team Auditor"];
   const active = state === "running" || state === "planning";
   const stageGuidance: Record<WorkflowStage, string> = {
-    brief: mode === "synthesis"
-      ? "Thêm ít nhất một nguồn có nội dung để AI đánh giá độ phủ và đề xuất dạng bài."
-      : "Hoàn thiện chủ đề, luận điểm và độc giả để AI thiết kế chiến lược viết.",
-    strategy: "So sánh dạng bài, tỷ trọng phân tích và chuỗi agent trước khi duyệt chiến lược.",
-    outline: "Kiểm tra thứ tự luận điểm, bằng chứng còn thiếu và duyệt đề cương trước khi viết toàn văn.",
-    draft: "Đọc lại lập luận, nguồn và phần hàm ý Việt Nam; dùng bước kiểm định trước khi xuất.",
-    review: "Xử lý các cảnh báo về dữ kiện, trích dẫn, giọng văn và ranh giới nguồn – bình luận.",
+    brief: "Hoàn thiện vấn đề cần quyết định, nhận định cần kiểm chứng và nguồn hạt giống.",
+    strategy: "Duyệt khung IPE, kênh tác động, phương án và chuỗi agent trước khi soạn.",
+    outline: "Kiểm tra logic từ bằng chứng tới cơ chế, tác động Việt Nam và kiến nghị.",
+    draft: "Đọc lại phương án, đánh đổi, thẩm quyền, lộ trình và chỉ báo kết quả.",
+    review: "Xử lý cảnh báo về dữ kiện, citation, suy luận lý thuyết và kiến nghị vượt bằng chứng.",
   };
   const assistantCopy = state === "planning"
     ? "Đang đọc brief và xếp hạng chiến lược phù hợp nhất."
     : state === "running"
       ? "Các agent đang tạo nội dung theo kế hoạch bạn đã duyệt."
       : state === "done"
-        ? "Bản làm việc đã sẵn sàng. Hãy kiểm tra luận điểm, nguồn và cảnh báo trước khi xuất."
+        ? "Bản tham vấn đã sẵn sàng. Hãy kiểm tra bằng chứng, thẩm quyền và cảnh báo trước khi trình."
         : stageGuidance[stage];
 
   return (
     <aside className="token-sidebar">
       <div className="sidebar-heading">
-        <div className="assistant-title"><span><Bot size={18} /></span><div><p>AI workspace</p><h2>Trợ lý biên tập</h2></div></div>
+        <div className="assistant-title"><span><Bot size={18} /></span><div><p>Policy workspace</p><h2>Trợ lý tham vấn</h2></div></div>
         <span className={classNames("live-indicator", providerStatus.live && providerStatus.configured && "connected")}><i /> {providerStatus.live && providerStatus.configured ? "LIVE" : "MOCK"}</span>
       </div>
 
@@ -1572,9 +1451,12 @@ function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => 
 
 function articleToText(result: GenerateResponse) {
   const sections = result.sections.map((section) => `${section.heading}\n${section.body}`).join("\n\n");
+  const frameworks = result.analysisFramework?.theories.length
+    ? `\n\nKHUNG PHÂN TÍCH IPE\n${result.analysisFramework.theories.map((item) => `- ${item.name} (${item.role}): ${item.canonicalAttribution}`).join("\n")}`
+    : "";
   const citations = result.citations.length
     ? `\n\nTÀI LIỆU THAM KHẢO (${CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle})\n${result.citations.map((item) => `${item.formatted || `[${item.id}] ${item.label}`}${item.url ? ` — ${item.url}` : ""}`).join("\n")}`
     : "";
   const warnings = `\n\nLƯU Ý\n${result.warnings.map((warning) => `- ${warning}`).join("\n")}`;
-  return `${result.title}\n\n${result.dek}\n\n${sections}${citations}${warnings}`;
+  return `${result.title}\n\n${result.dek}\n\n${sections}${frameworks}${citations}${warnings}`;
 }

@@ -2,13 +2,12 @@
 
 import { Check, Clock3, ExternalLink, Flame, Globe2, LoaderCircle, Radar, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useState } from "react";
-import type { EditorialMode, TrendingTopic, TrendScanResponse, TrendWindowHours } from "@/lib/ai/types";
+import type { TrendingTopic, TrendScanResponse, TrendWindowHours } from "@/lib/ai/types";
 import { fetchJson } from "@/lib/client/fetch-json";
 
 type Props = {
-  initialMode: EditorialMode;
   onClose: () => void;
-  onApply: (topic: TrendingTopic, mode: EditorialMode, window: TrendScanResponse["window"]) => void;
+  onApply: (topic: TrendingTopic, window: TrendScanResponse["window"]) => void;
 };
 
 const WINDOW_OPTIONS: Array<{ hours: TrendWindowHours; short: string; long: string }> = [
@@ -32,10 +31,9 @@ function ageLabel(value: string) {
   return `${Math.max(2, Math.round(hours / 24))} ngày trước`;
 }
 
-export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
+export function TrendingTopicsModal({ onClose, onApply }: Props) {
   const [limit, setLimit] = useState(5);
   const [windowHours, setWindowHours] = useState<TrendWindowHours>(12);
-  const [mode, setMode] = useState<EditorialMode>(initialMode);
   const [state, setState] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [result, setResult] = useState<TrendScanResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -92,7 +90,7 @@ export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
         </div>
 
         {state === "idle" && <div className="trend-empty"><div><Globe2 size={30} /><Flame size={20} /></div><h3>Tìm tín hiệu mới nhất trước khi chọn đề tài</h3><p>Agent tìm các chủ đề được báo cáo trong {windowLabel(windowHours)} gần nhất và chỉ giữ kết quả có ít nhất hai citation độc lập. Hãy mở nguồn để kiểm tra thời điểm xuất bản trước khi dùng.</p></div>}
-        {state === "scanning" && <div className="trend-loading"><div className="trend-radar"><Radar size={28} /><i /><i /></div><h3>Đang quét và xếp hạng tín hiệu</h3><ol><li className="done"><Check size={12} /> Quét kinh tế và thương mại quốc tế</li><li className="active"><LoaderCircle className="spin" size={12} /> Gom nguồn cùng một sự kiện</li><li>Kiểm tra cửa sổ {windowLabel(windowHours)}</li><li>Xếp hạng mức đáng viết cho VCCI</li></ol></div>}
+        {state === "scanning" && <div className="trend-loading"><div className="trend-radar"><Radar size={28} /><i /><i /></div><h3>Đang quét và xếp hạng tín hiệu</h3><ol><li className="done"><Check size={12} /> Quét kinh tế và thương mại quốc tế</li><li className="active"><LoaderCircle className="spin" size={12} /> Gom nguồn cùng một sự kiện</li><li>Kiểm tra cửa sổ {windowLabel(windowHours)}</li><li>Xếp hạng mức độ cần tham vấn</li></ol></div>}
         {error && <div className="trend-error"><Flame size={18} /><div><strong>Radar chưa hoàn tất</strong><span>{error}</span></div><button type="button" onClick={scan}>Quét lại</button></div>}
 
         {state === "done" && result && (
@@ -104,9 +102,9 @@ export function TrendingTopicsModal({ initialMode, onClose, onApply }: Props) {
         )}
 
         <footer className="trend-footer">
-          <div className="trend-mode"><span>Điền chủ đề vào:</span><button type="button" className={mode === "synthesis" ? "active" : ""} onClick={() => setMode("synthesis")}>Tổng hợp / biên dịch</button><button type="button" className={mode === "original" ? "active" : ""} onClick={() => setMode("original")}>Viết mới hoàn toàn</button></div>
+          <div className="trend-mode"><span>Điền vào brief tham vấn chính sách</span></div>
           <button type="button" className="button button-quiet" onClick={onClose}>Hủy</button>
-          <button type="button" className="primary-cta compact" disabled={!selected || !result} onClick={() => selected && result && onApply(selected, mode, result.window)}><Sparkles size={16} /> Chọn chủ đề này</button>
+          <button type="button" className="primary-cta compact" disabled={!selected || !result} onClick={() => selected && result && onApply(selected, result.window)}><Sparkles size={16} /> Dùng làm vấn đề tham vấn</button>
         </footer>
       </section>
     </div>
@@ -120,7 +118,7 @@ function TrendCard({ topic, selected, onSelect }: { topic: TrendingTopic; select
       <div className="trend-topic-main">
         <div className="trend-topic-meta"><span>{topic.category}</span>{topic.regions.map((region) => <span key={region}>{region}</span>)}<b><Clock3 size={11} /> {ageLabel(topic.latestPublishedAt)}</b></div>
         <h3>{topic.title}</h3><p>{topic.summary}</p>
-        <div className="trend-insight"><strong>Vì sao đáng viết</strong><span>{topic.whyItMatters}</span></div>
+        <div className="trend-insight"><strong>Ý nghĩa đối với quyết định chính sách</strong><span>{topic.whyItMatters}</span></div>
         <div className="trend-vietnam"><strong>Góc Việt Nam</strong><span>{topic.vietnamAngle || "Cần phát triển thêm góc liên hệ Việt Nam."}</span></div>
         <div className="trend-card-bottom"><span className="trend-heat"><Flame size={12} /> Hot score {topic.heatScore}/100</span><span>{topic.citations.length} nguồn độc lập</span><span>{topic.confidence === "high" ? "Độ phủ cao" : "Độ phủ vừa"}</span></div>
         <details><summary>Nguồn xác nhận</summary><div className="trend-citations">{topic.citations.map((citation) => <a key={citation.id} href={citation.url} target="_blank" rel="noopener noreferrer"><span>{citation.publisher}</span><strong>{citation.title}</strong><ExternalLink size={12} /></a>)}</div></details>

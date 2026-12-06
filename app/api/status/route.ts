@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { TREND_WINDOW_HOURS } from "@/lib/ai/types";
+import { EDITORIAL_PROMPT_VERSION } from "@/lib/ai/editorial-style";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,12 @@ export function GET() {
     reviewModel: live ? process.env.AI_REVIEW_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol" : "Mock provider",
     reviewEnabled: live && (process.env.AI_EDITORIAL_REVIEW_ENABLED || "true").toLowerCase() !== "false",
     reviewReasoningEffort: live ? process.env.AI_REVIEW_REASONING_EFFORT || "low" : "n/a",
-    reviewPromptVersion: "vi-editorial-v1-2026-12-05",
+    reviewPromptVersion: EDITORIAL_PROMPT_VERSION,
+    workflow: {
+      mode: "senior_policy_advisory",
+      synthesisEnabled: false,
+      ipeRetrieval: true,
+    },
     reasoningEffort: live ? process.env.AI_REASONING_EFFORT || "xhigh" : "n/a",
     responseStorage: false,
     requestTimeoutMs: Number(process.env.AI_TIMEOUT_MS || 270_000),

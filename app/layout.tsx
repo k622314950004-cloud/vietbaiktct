@@ -17,8 +17,8 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Editorial Intelligence Desk",
-  description: "Hệ thống AI agent hỗ trợ biên tập nội dung kinh tế quốc tế.",
+  title: "Policy Advisory Intelligence Desk",
+  description: "Hệ thống AI agent soạn bản tham vấn kinh tế chính trị quốc tế phục vụ lãnh đạo.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

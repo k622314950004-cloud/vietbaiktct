@@ -1,6 +1,7 @@
 import type { OriginalRequest } from "./types";
 import type { CitationRegistrySource } from "./citation-format";
 import { canonicalizeUrl, domainOf, usageFrom } from "./source-discovery";
+import { retrieveIpeTheories } from "./ipe-theory-retriever";
 
 type RecordValue = Record<string, unknown>;
 
@@ -107,8 +108,10 @@ export async function researchOriginalArticle(request: OriginalRequest): Promise
   const model = process.env.AI_DISCOVERY_MODEL || process.env.AI_MODEL_DEFAULT || "gpt-5.6-sol";
   const evidenceLeads = request.evidenceNotes.trim();
   const seedDomains = extractSeedDomains(evidenceLeads);
+  const theoryContext = retrieveIpeTheories(request);
+  const theoryQuestions = theoryContext.selected.flatMap((item) => item.card.diagnosticQuestions.slice(0, 2));
   const brief = [
-    "Bạn là research agent cho một bài phân tích kinh tế–chính trị quốc tế tiếng Việt.",
+    "Bạn là chuyên gia bằng chứng phục vụ bản tham vấn kinh tế–chính trị quốc tế cho lãnh đạo cấp Thứ trưởng.",
     `Chủ đề: ${request.topic}`,
     `Luận điểm dự kiến: ${request.thesis || "Chưa xác định; cần tìm bằng chứng hai chiều"}`,
     `Phạm vi: ${request.geography}; thời kỳ: ${request.period}; độc giả: ${request.audience}.`,
@@ -122,7 +125,9 @@ export async function researchOriginalArticle(request: OriginalRequest): Promise
       : "Không có domain hạt giống; chủ động xây dựng tập nguồn đa dạng từ đầu.",
     "Không có hạn mức nguồn biên tập cố định. Ưu tiên nguồn sơ cấp/chính thức, tổ chức quốc tế, nghiên cứu học thuật và nguồn tin uy tín; tránh bản sao cùng một hãng tin.",
     "Trong mọi vòng phải ưu tiên domain mới ngoài nguồn hạt giống và ngoài các domain đã tìm thấy, đồng thời tìm bằng chứng có thể bác bỏ hoặc giới hạn luận điểm dự kiến.",
-    "Viết research memo theo từng luận điểm. Mọi dữ kiện phải có citation web search. Không bịa tác giả, số liệu hoặc URL.",
+    `Các câu hỏi chẩn đoán IPE cần tìm bằng chứng: ${theoryQuestions.join("; ")}.`,
+    "Khung IPE chỉ định hướng câu hỏi nghiên cứu, không phải bằng chứng thực nghiệm. Tìm sự kiện, chính sách, số liệu và chỉ báo quan sát được để xác nhận hoặc bác bỏ cơ chế.",
+    "Viết research memo theo chuỗi: sự kiện có nguồn → tác nhân/lợi ích thay đổi → kênh truyền dẫn → nhóm/ngành Việt Nam chịu tác động → dữ kiện cần thêm cho phương án chính sách. Mọi dữ kiện phải có citation web search. Không bịa tác giả, số liệu hoặc URL.",
   ].join("\n");
   const roundFocuses = [
     "Nguồn quốc tế sơ cấp và dữ liệu nền: WTO, World Bank, IMF, OECD, UNCTAD, cơ quan chính phủ và nghiên cứu học thuật. Tìm cả bằng chứng hỗ trợ, bằng chứng trái chiều, giới hạn dữ liệu và cơ chế tác động từ các domain độc lập mới.",

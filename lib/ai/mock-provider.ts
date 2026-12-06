@@ -25,13 +25,13 @@ const SYNTHESIS_ASPECTS = [
 ];
 
 const ORIGINAL_ASPECTS = [
-  "Kinh tế vĩ mô",
-  "Thương mại quốc tế",
-  "Địa kinh tế & chính trị",
-  "Tác động doanh nghiệp",
-  "Hàm ý chính sách Việt Nam",
-  "Kịch bản tương lai",
-  "Phản biện & giới hạn lập luận",
+  "Bối cảnh & lợi ích chiến lược",
+  "Cơ chế kinh tế chính trị quốc tế",
+  "Kênh truyền dẫn tới Việt Nam",
+  "Tác động phân bổ theo ngành/nhóm",
+  "Lựa chọn & đánh đổi chính sách",
+  "Khuyến nghị theo thẩm quyền",
+  "Rủi ro thực thi & chỉ báo sớm",
 ];
 
 const SYNTHESIS_FORMATS: EditorialFormatOption[] = [
@@ -79,44 +79,14 @@ const SYNTHESIS_FORMATS: EditorialFormatOption[] = [
 
 const ORIGINAL_FORMATS: EditorialFormatOption[] = [
   {
-    id: "policy_analysis",
-    name: "Phân tích chính sách",
-    englishName: "Policy Analysis",
-    summary: "Giải thích mục tiêu, cơ chế tác động, đánh đổi và hàm ý thực thi của một lựa chọn chính sách.",
-    bestFor: "Chủ đề có câu hỏi chính sách rõ và cần gắn với lựa chọn của Việt Nam.",
-    wordRange: [1500, 2200],
-    fit: 92,
-    requirements: ["Câu hỏi chính sách", "Bằng chứng định lượng hoặc văn bản gốc"],
-  },
-  {
-    id: "issue_explainer",
-    name: "Giải mã sự kiện",
-    englishName: "Issue Explainer",
-    summary: "Trả lời vì sao sự kiện xảy ra, cơ chế truyền dẫn và điều gì cần theo dõi tiếp theo.",
-    bestFor: "Một diễn biến thời sự phức tạp cần diễn giải cho độc giả chuyên ngành.",
-    wordRange: [1200, 1800],
-    fit: 86,
-    requirements: ["Mốc thời gian", "Phân biệt nguyên nhân và tương quan"],
-  },
-  {
-    id: "scenario_analysis",
-    name: "Phân tích kịch bản",
-    englishName: "Scenario Outlook",
-    summary: "Xây các kịch bản có điều kiện, tín hiệu sớm và hàm ý hành động thay vì dự báo một chiều.",
-    bestFor: "Chủ đề có bất định cao và cần hỗ trợ quyết định trong 6–24 tháng.",
-    wordRange: [1800, 2500],
-    fit: 79,
-    requirements: ["Biến số dẫn dắt", "Tín hiệu sớm cho từng kịch bản"],
-  },
-  {
-    id: "analytical_oped",
-    name: "Bình luận phân tích",
-    englishName: "Analytical Op-ed",
-    summary: "Bảo vệ một luận điểm rõ, có phản biện và giới hạn kết luận bằng bằng chứng.",
-    bestFor: "Tác giả có luận điểm riêng và muốn tạo ảnh hưởng trong tranh luận chính sách.",
-    wordRange: [1200, 1800],
-    fit: 73,
-    requirements: ["Luận điểm có thể phản biện", "Counterargument mạnh nhất"],
+    id: "policy_advisory",
+    name: "Bản tham vấn chính sách cấp lãnh đạo",
+    englishName: "Senior Policy Advisory",
+    summary: "Chuyển sự kiện quốc tế thành chẩn đoán chiến lược, lựa chọn chính sách và kiến nghị có thứ tự ưu tiên cho Việt Nam.",
+    bestFor: "Vấn đề liên ngành cần báo cáo lãnh đạo và hỗ trợ quyết định ở cấp Bộ hoặc Chính phủ.",
+    wordRange: [1600, 2800],
+    fit: 96,
+    requirements: ["Câu hỏi cần quyết định", "Khung IPE phù hợp", "Tối thiểu hai phương án", "Kiến nghị gắn thẩm quyền và lộ trình"],
   },
 ];
 
@@ -146,11 +116,8 @@ function synthesisRecommendation(request: SynthesisRequest): EditorialFormatId {
 }
 
 function originalRecommendation(request: OriginalRequest): EditorialFormatId {
-  const preferred = request.articleType.toLowerCase();
-  if (preferred.includes("sự kiện")) return "issue_explainer";
-  if (preferred.includes("triển vọng") || preferred.includes("kịch bản")) return "scenario_analysis";
-  if (preferred.includes("bình luận")) return "analytical_oped";
-  return "policy_analysis";
+  void request;
+  return "policy_advisory";
 }
 
 function buildSteps(mode: GenerateRequest["mode"], format: EditorialFormatId): EditorialPlanStep[] {
@@ -173,12 +140,13 @@ function buildSteps(mode: GenerateRequest["mode"], format: EditorialFormatId): E
   }
 
   return [
-    { id: "question", agent: "Brief Strategist", title: "Chuẩn hóa câu hỏi trung tâm", description: "Chuyển brief thành câu hỏi dẫn dắt, phạm vi và tiêu chí kết luận.", deliverable: "Câu hỏi biên tập", required: true, approval: false, estimatedTokens: 500 },
-    { id: "evidence", agent: "Research Planner", title: "Lập kế hoạch bằng chứng", description: "Xác định loại nguồn, dữ liệu và văn bản cần có cho từng luận điểm.", deliverable: "Bản đồ bằng chứng", required: true, approval: true, estimatedTokens: 1000 },
-    { id: "argument", agent: "Argument Architect", title: "Xây luận điểm & phản biện", description: "Tạo chuỗi lập luận, counterargument và giới hạn kết luận.", deliverable: "Luận điểm – phản biện", required: true, approval: true, estimatedTokens: 1400 },
-    { id: "outline", agent: "Outline Editor", title: "Đề xuất tiêu đề & dàn ý", description: "Sắp xếp logic bài, điểm chứng minh và sản phẩm từng phần.", deliverable: "3 tiêu đề và đề cương", required: true, approval: true, estimatedTokens: 1100 },
-    { id: "write", agent: "Policy Writer", title: "Viết bản thảo", description: "Viết theo đề cương đã duyệt và giữ giọng tạp chí chuyên ngành.", deliverable: "Bản thảo hoàn chỉnh", required: true, approval: false, estimatedTokens: 2600 },
-    { id: "check", agent: "Fact-checker & Editor", title: "Kiểm định & hoàn thiện", description: "Kiểm tra bằng chứng, tính cân bằng, giọng văn và độ dài.", deliverable: "Checklist xuất bản", required: true, approval: true, estimatedTokens: 1000 },
+    { id: "question", agent: "Decision Framer", title: "Chuẩn hóa vấn đề cần quyết định", description: "Xác định quyết định, phạm vi thẩm quyền và tiêu chí lựa chọn.", deliverable: "Câu hỏi trình lãnh đạo", required: true, approval: false, estimatedTokens: 600 },
+    { id: "evidence", agent: "Evidence & Event Analyst", title: "Lập ma trận sự kiện & bằng chứng", description: "Khóa sự kiện, số liệu, chính sách và bằng chứng phản biện theo nguồn.", deliverable: "Ma trận bằng chứng", required: true, approval: true, estimatedTokens: 1300 },
+    { id: "theory", agent: "IPE Framework Retriever", title: "Chọn khung IPE", description: "Chọn khung giải thích cơ chế, chỉ báo quan sát được và giới hạn áp dụng.", deliverable: "Khung cơ chế IPE", required: true, approval: true, estimatedTokens: 900 },
+    { id: "impact", agent: "Vietnam Impact Analyst", title: "Phân tích kênh tác động tới Việt Nam", description: "Đánh giá tác động phân bổ, dư địa chính sách và vị thế đàm phán.", deliverable: "Bản đồ truyền dẫn", required: true, approval: true, estimatedTokens: 1500 },
+    { id: "options", agent: "Policy Options Analyst", title: "So sánh phương án & đánh đổi", description: "Đối chiếu lợi ích, chi phí, rủi ro phản ứng và năng lực thực thi.", deliverable: "Ma trận phương án", required: true, approval: true, estimatedTokens: 1500 },
+    { id: "write", agent: "Senior Policy Adviser", title: "Soạn kiến nghị ưu tiên", description: "Soạn bản tham vấn trực diện, có chủ thể, công cụ, thời hạn và chỉ báo.", deliverable: "Bản tham vấn trình lãnh đạo", required: true, approval: false, estimatedTokens: 2800 },
+    { id: "check", agent: "Red Team / Evidence Auditor", title: "Phản biện & kiểm định", description: "Kiểm tra nguồn, suy luận lý thuyết, thẩm quyền, rủi ro và kiến nghị vượt bằng chứng.", deliverable: "Phiếu thẩm định", required: true, approval: true, estimatedTokens: 1100 },
   ];
 }
 
@@ -221,8 +189,8 @@ function createPlan(request: GenerateRequest): EditorialPlan {
     provider: "mock",
     workingTitles: [
       defaultTitle,
-      request.mode === "synthesis" ? "Từ tín hiệu quốc tế đến lựa chọn của doanh nghiệp Việt Nam" : `${clean(request.topic, "Chủ đề")}: Ba câu hỏi chính sách cần trả lời`,
-      request.mode === "synthesis" ? "Kinh tế quốc tế tuần này: Dữ kiện, tranh luận và hàm ý Việt Nam" : "Việt Nam trước một bước ngoặt mới của kinh tế quốc tế",
+      request.mode === "synthesis" ? "Từ tín hiệu quốc tế đến lựa chọn của doanh nghiệp Việt Nam" : `${clean(request.topic, "Chủ đề")}: Các lựa chọn chính sách của Việt Nam`,
+      request.mode === "synthesis" ? "Kinh tế quốc tế tuần này: Dữ kiện, tranh luận và hàm ý Việt Nam" : "Bản tham vấn về tác động và phương án ứng phó của Việt Nam",
     ],
     selectedTitle: defaultTitle,
     recommendedFormatId: recommended,
@@ -237,7 +205,7 @@ function createPlan(request: GenerateRequest): EditorialPlan {
     missingInputs,
     sourceTreatment: request.mode === "synthesis" ? request.sourceTreatment : undefined,
     intensity: request.mode === "synthesis" ? request.commentaryRatio : 55,
-    intensityLabel: request.mode === "synthesis" ? "Phân tích cân bằng" : "Phân tích chuyên sâu",
+    intensityLabel: request.mode === "synthesis" ? "Phân tích cân bằng" : "Kiến nghị có ưu tiên",
     selectedAspects: request.mode === "synthesis" ? request.commentaryAspects : request.lenses,
     availableAspects: request.mode === "synthesis" ? SYNTHESIS_ASPECTS : ORIGINAL_ASPECTS,
     editorialPrinciples: PRINCIPLES,
@@ -305,44 +273,44 @@ function originalResult(request: OriginalRequest): Omit<GenerateResponse, "id" |
   const topic = clean(request.topic, "sự thay đổi của môi trường kinh tế quốc tế");
   const thesis = clean(
     request.thesis,
-    "Việt Nam cần chuyển từ phản ứng tình huống sang năng lực dự báo chính sách có hệ thống",
+    "Việt Nam cần chuyển từ phản ứng tình huống sang năng lực dự báo, điều phối và thực thi chính sách có hệ thống",
   );
 
   return {
     mode: "original",
     provider: "mock",
     citationStyle: request.citationStyle,
-    title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, `${topic}: Từ tín hiệu chính sách đến lựa chọn chiến lược của Việt Nam`),
+    title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, `Bản tham vấn về ${topic.toLowerCase()} và lựa chọn của Việt Nam`),
     dek:
-      "Một bài phân tích mới cần nối ba lớp vấn đề: động lực quốc tế, cơ chế tác động và lựa chọn chính sách hoặc kinh doanh phù hợp với Việt Nam.",
+      "Bản tham vấn xác định vấn đề cần quyết định, cơ chế kinh tế chính trị quốc tế, kênh tác động tới Việt Nam và các phương án có thể triển khai.",
     outline: [
-      "Vì sao vấn đề trở nên cấp thiết lúc này?",
-      "Động lực kinh tế, thương mại và chính trị đan xen",
-      "Ba kịch bản tác động tới Việt Nam",
-      "Hàm ý hành động cho doanh nghiệp và nhà hoạch định chính sách",
-      "Kết luận: năng lực thích ứng cần được thể chế hóa",
+      "Nhận định điều hành",
+      "Diễn biến và bằng chứng then chốt",
+      "Cơ chế IPE và kênh tác động tới Việt Nam",
+      "Các phương án và đánh đổi chính sách",
+      "Kiến nghị ưu tiên, lộ trình và chỉ báo",
     ],
     sections: [
       {
-        heading: "Tốc độ và cơ chế của thay đổi",
+        heading: "Nhận định điều hành",
         body:
-          `Với chủ đề ${topic.toLowerCase()}, điều quan trọng là nhận diện tốc độ và cơ chế truyền dẫn của thay đổi. Các quyết định đầu tư, thương mại và công nghệ ngày càng chịu ảnh hưởng đồng thời từ mục tiêu tăng trưởng và cạnh tranh chiến lược.`,
+          `Vấn đề ${topic.toLowerCase()} cần được xem xét như một quyết định liên ngành. Bản mô phỏng chưa có nguồn live nên chưa đưa ra kết luận thực chứng hoặc phân công cơ quan.`,
       },
       {
-        heading: "Luận điểm trung tâm",
+        heading: "Cơ chế và tác động tới Việt Nam",
         body:
-          `${thesis}. Luận điểm này cần được kiểm tra qua dữ liệu thương mại, văn bản chính sách và ý kiến chuyên gia, thay vì chỉ dựa trên các sự kiện nổi bật trong ngắn hạn.`,
+          `${thesis}. Nhận định này phải được kiểm tra bằng sự kiện, dữ liệu thương mại, văn bản chính sách và nguồn phản biện; lý thuyết IPE chỉ dùng để giải thích cơ chế truyền dẫn.`,
       },
       {
-        heading: "Từ phân tích tới hành động",
+        heading: "Phương án và kiến nghị ưu tiên",
         body:
-          "Một khung phản ứng hữu ích cần phân biệt tín hiệu sớm, thay đổi có tính chu kỳ và dịch chuyển cấu trúc. Từ đó, doanh nghiệp có thể xác định quyết định nào cần thực hiện ngay, quyết định nào nên thử nghiệm và quyết định nào cần chờ thêm bằng chứng.",
+          "Cần so sánh tối thiểu hai phương án theo lợi ích, chi phí, phản ứng đối tác và năng lực thực thi. Kiến nghị cuối phải nêu đầu mối phù hợp, công cụ, thời hạn, chỉ báo kết quả và điều kiện xem xét lại.",
       },
     ],
     citations: [],
     warnings: [
-      "Bản thảo mới hoàn toàn đang ở chế độ mô phỏng và chưa có nguồn kiểm chứng.",
-      "Cần bổ sung số liệu, tài liệu gốc và phản biện chuyên gia trước khi xuất bản.",
+      "Bản tham vấn đang ở chế độ mô phỏng và chưa có nguồn kiểm chứng.",
+      "Cần bổ sung dữ liệu gốc, khung IPE được truy hồi và phản biện chuyên gia trước khi trình lãnh đạo.",
     ],
     review: {
       status: "skipped",

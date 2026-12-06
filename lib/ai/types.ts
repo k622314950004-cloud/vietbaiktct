@@ -7,6 +7,7 @@ export type EditorialFormatId =
   | "multi_source_synthesis"
   | "debate_digest"
   | "annotated_policy_update"
+  | "policy_advisory"
   | "policy_analysis"
   | "issue_explainer"
   | "scenario_analysis"
@@ -243,6 +244,22 @@ export type GenerateResponse = {
   sections: ArticleSection[];
   citations: Citation[];
   warnings: string[];
+  citationAudit?: {
+    status: "passed" | "warning" | "failed";
+    checkedSentences: number;
+    severeUncitedClaims: string[];
+    possibleUncitedClaims: string[];
+  };
+  analysisFramework?: {
+    purpose: "senior_policy_advisory";
+    libraryVersion: string;
+    theories: Array<{
+      id: string;
+      name: string;
+      role: "primary" | "complementary" | "counter";
+      canonicalAttribution: string;
+    }>;
+  };
   review: {
     status: "passed" | "skipped" | "failed";
     model: string;
