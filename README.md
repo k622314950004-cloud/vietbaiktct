@@ -16,6 +16,8 @@ Nút **Radar xu hướng** hỗ trợ ba cửa sổ 12 giờ, 7 ngày và 21 ng�
 
 Hệ thống hỗ trợ APA 7, Harvard, Chicago Author–Date, IEEE, Vancouver và Chicago chú thích. Thư viện RAG IPE đóng nằm trong `lib/ai/ipe-theory-library.ts`; retriever chỉ dùng chủ đề, nhận định, địa lý và lăng kính đã duyệt, không dùng ghi chú nguồn không đáng tin cậy. Lý thuyết chỉ giải thích cơ chế; mọi sự kiện, số liệu, chính sách hiện hành và tác động thực chứng tới Việt Nam phải có citation `R…`.
 
+Kiến trúc đầu ra mặc định là: Tóm tắt điều hành 3–4 gạch đầu dòng; Phần I phân tích từng sự kiện theo bốn nhịp và bảng tác động ngành; Phần II có ba kịch bản cùng lộ trình mốc pháp lý–địa chính trị; Phần III có kết luận, ma trận trách nhiệm của bốn khối chủ thể và 3–4 hàm ý trung–dài hạn. `lib/ai/policy-advisory-audit.ts` kiểm toán cấu trúc và hard constraints; `lib/ai/citation-audit.ts` kiểm các câu định lượng không có marker nguồn. Bản live không đạt bị chặn xuất HTML.
+
 Giao diện dùng mô hình writing workspace ba vùng: điều hướng và lịch sử bài ở bên trái, brief/editor ở trung tâm, AI trợ lý theo ngữ cảnh cùng thống kê usage ở bên phải. Trên tablet và mobile, các vùng phụ tự thu gọn để ưu tiên nội dung đang viết.
 
 ## Chạy tại máy

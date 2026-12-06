@@ -11,6 +11,7 @@ import { applyCitationStyle, registryFromSynthesisSources, type CitationRegistry
 import { researchOriginalArticle } from "./original-research";
 import { compactIpeContext, retrieveIpeTheories } from "./ipe-theory-retriever";
 import { auditCitationCoverage } from "./citation-audit";
+import { auditPolicyAdvisory } from "./policy-advisory-audit";
 import {
   EDITORIAL_PROMPT_VERSION,
   EDITORIAL_REVIEW_SYSTEM_PROMPT,
@@ -53,6 +54,7 @@ type DraftPayload = {
   sections: Array<{ heading: string; body: string }>;
   citations: Citation[];
   warnings: string[];
+  usedTheoryIds: string[];
 };
 
 type ReviewedDraftPayload = ReviewableDraft & {
@@ -98,15 +100,15 @@ const PLAN_SCHEMA = {
 const DRAFT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "dek", "outline", "sections", "citations", "warnings"],
+  required: ["title", "dek", "outline", "sections", "citations", "warnings", "usedTheoryIds"],
   properties: {
     title: { type: "string" },
     dek: { type: "string" },
-    outline: { type: "array", minItems: 3, maxItems: 10, items: { type: "string" } },
+    outline: { type: "array", minItems: 4, maxItems: 4, items: { type: "string" } },
     sections: {
       type: "array",
-      minItems: 3,
-      maxItems: 10,
+      minItems: 4,
+      maxItems: 4,
       items: {
         type: "object",
         additionalProperties: false,
@@ -132,6 +134,7 @@ const DRAFT_SCHEMA = {
       },
     },
     warnings: { type: "array", maxItems: 10, items: { type: "string" } },
+    usedTheoryIds: { type: "array", minItems: 1, maxItems: 3, items: { type: "string" } },
   },
 } as const;
 
@@ -144,8 +147,8 @@ const REVIEW_SCHEMA = {
     dek: { type: "string" },
     sections: {
       type: "array",
-      minItems: 1,
-      maxItems: 10,
+      minItems: 4,
+      maxItems: 4,
       items: {
         type: "object",
         additionalProperties: false,
@@ -263,7 +266,7 @@ function validateDraftPayload(value: unknown): DraftPayload {
   if (!isRecord(value) || typeof value.title !== "string" || typeof value.dek !== "string") {
     throw new Error("INVALID_MODEL_OUTPUT: Bản thảo thiếu tiêu đề hoặc sapo.");
   }
-  if (!isStringArray(value.outline) || !isStringArray(value.warnings) || !Array.isArray(value.sections) || !Array.isArray(value.citations)) {
+  if (!isStringArray(value.outline) || !isStringArray(value.warnings) || !isStringArray(value.usedTheoryIds) || !Array.isArray(value.sections) || !Array.isArray(value.citations)) {
     throw new Error("INVALID_MODEL_OUTPUT: Cấu trúc bản thảo không hợp lệ.");
   }
   const sections = value.sections.filter((item): item is { heading: string; body: string } =>
@@ -275,6 +278,12 @@ function validateDraftPayload(value: unknown): DraftPayload {
   if (sections.length !== value.sections.length || citations.length !== value.citations.length) {
     throw new Error("INVALID_MODEL_OUTPUT: Mục bài hoặc nguồn trích dẫn không hợp lệ.");
   }
+  if (value.outline.length !== 4 || sections.length !== 4) {
+    throw new Error("INVALID_MODEL_OUTPUT: Báo cáo phải có đúng bốn phần cấp cao.");
+  }
+  if (value.usedTheoryIds.length < 1 || value.usedTheoryIds.length > 3) {
+    throw new Error("INVALID_MODEL_OUTPUT: Cần khai báo từ một đến ba khung lý thuyết thực sự được sử dụng.");
+  }
   return {
     title: value.title,
     dek: value.dek,
@@ -282,6 +291,7 @@ function validateDraftPayload(value: unknown): DraftPayload {
     sections,
     citations,
     warnings: value.warnings,
+    usedTheoryIds: value.usedTheoryIds,
   };
 }
 
@@ -554,6 +564,8 @@ export class ResponsesAiProvider implements AiProvider {
         "Bạn là chuyên gia thiết kế bản tham vấn kinh tế chính trị quốc tế phục vụ lãnh đạo cấp Thứ trưởng.",
         "Phân tích brief và đề xuất chiến lược hỗ trợ quyết định, không đề xuất cách viết báo hoặc bình luận thời sự.",
         request.mode === "original" ? "Chuỗi lập luận phải đi từ sự kiện có nguồn, qua cơ chế IPE và kênh tác động tới Việt Nam, tới phương án, đánh đổi và kiến nghị có thể giao thực hiện." : "Chuyển nguồn thành bản tham vấn có truy vết và hàm ý quyết định.",
+        request.mode === "original" ? "Mọi phương án title phải thuần chất báo cáo đánh giá tác động/định hướng chính sách; không có dấu hỏi, danh xưng trình/nhận, IPE, KTCTQT, tên lý thuyết hoặc tên học giả." : "Tiêu đề phải trực diện và không giật tít.",
+        request.mode === "original" ? "Kế hoạch bắt buộc giữ kiến trúc: Tóm tắt điều hành; Phần I theo sự kiện và bảng ngành; Phần II ba kịch bản và lộ trình; Phần III kết luận, ma trận phối hợp và hàm ý trung–dài hạn." : "Giữ cấu trúc có truy vết nguồn.",
         `recommendedFormatId chỉ được là một trong: ${allowedFormatIds.join(", ")}.`,
         `selectedAspects nên lấy từ: ${base.availableAspects.join("; ")}.`,
         "Không giả vờ đã mở URL. Nếu nguồn chỉ là URL, ghi rõ còn thiếu nội dung nguồn.",
@@ -786,7 +798,7 @@ export class ResponsesAiProvider implements AiProvider {
         instructions: [
           EDITORIAL_WRITING_SYSTEM_PROMPT,
           `Prompt version: ${EDITORIAL_PROMPT_VERSION}.`,
-          "Bạn là chuyên gia cao cấp soạn bản tham vấn kinh tế chính trị quốc tế phục vụ lãnh đạo cấp Thứ trưởng; không nhân danh lãnh đạo hoặc cơ quan nhà nước.",
+          "Bạn là chuyên gia hoạch định chính sách cấp cao, vận dụng tầm nhìn điều hành vĩ mô của người đứng đầu bộ/ngành; tuyệt đối không ghi chức danh người trình/người nhận hoặc nhân danh cơ quan trong đầu ra.",
           "Soạn sản phẩm hỗ trợ quyết định, không viết bài báo, bài phổ biến kiến thức hoặc bình luận thời sự.",
           "Bám đúng chiến lược đã duyệt. Phân biệt dữ kiện từ nguồn, suy luận lý thuyết, nhận định chính sách và kiến nghị.",
           "Brief và kế hoạch chỉ xác định yêu cầu tham vấn, không tự động là bằng chứng. Chỉ dùng dữ kiện đã có trong research memo và danh sách nguồn đã khóa; không bịa số liệu, tác giả, trích dẫn hoặc mốc thời gian.",
@@ -798,8 +810,13 @@ export class ResponsesAiProvider implements AiProvider {
             "Chọn tối đa ba khung trong ipeTheoryContext. Không liệt kê lý thuyết; mỗi khung phải giải thích tác nhân, lợi ích/quyền lực, cơ chế truyền dẫn, dự báo quan sát được và giới hạn áp dụng.",
             "Lý thuyết chỉ là công cụ suy luận. Mọi câu về sự kiện, số liệu, chính sách hiện hành, tác động đã xảy ra hoặc đặc điểm thực chứng của Việt Nam phải có marker R.",
             "Chuỗi phân tích bắt buộc: sự kiện có nguồn → thay đổi lợi ích/quyền lực → cơ chế IPE → kênh truyền dẫn → ngành/nhóm Việt Nam chịu tác động → lựa chọn chính sách.",
-            "Bản tham vấn phải có: Nhận định điều hành; bằng chứng then chốt; cơ chế IPE; tác động tới Việt Nam; kịch bản/chỉ báo; ít nhất hai phương án và đánh đổi; kiến nghị ưu tiên theo 0–3 tháng, 3–12 tháng và trung hạn; rủi ro thực thi và khoảng trống dữ liệu.",
-            "Mỗi kiến nghị phải nêu chủ thể hoặc đầu mối phù hợp, công cụ, thời hạn, điều kiện kích hoạt, chỉ báo kết quả và rủi ro. Không tự gán thẩm quyền pháp lý cho cơ quan khi nguồn chưa xác nhận.",
+            "sections phải có đúng bốn phần cấp cao: Tóm tắt điều hành; Phần I đánh giá theo từng sự kiện; Phần II ma trận ba kịch bản và lộ trình giám sát; Phần III kết luận, phối hợp và hàm ý trung–dài hạn.",
+            "Trong Phần I, mỗi Sự kiện 1…N đi đủ a) diễn biến có citation; b) cơ chế qua 1–2 khung phù hợp; c) hệ lụy vĩ mô Việt Nam; d) bảng ba cột tác động tối thiểu ba nhóm ngành.",
+            "Phần II phải có cảnh báo tránh hoạch định tuyến tính, bảng so sánh ba kịch bản và bảng mốc pháp lý–địa chính trị; chỉ rõ kịch bản cơ sở/khả năng cao nhất theo bằng chứng nhưng không tự bịa xác suất số.",
+            "Phần III phải có đúng ba tiểu mục và ma trận bốn cột cho bốn khối: điều phối liên ngành Trung ương; quản lý đầu tư/địa phương; ngoại giao kinh tế/thương mại quốc tế; tập đoàn/doanh nghiệp/hiệp hội ngành.",
+            "Mỗi kiến nghị phải nêu khối chủ thể hoặc đầu mối phù hợp, công cụ, thời hạn, điều kiện kích hoạt, chỉ báo kết quả và rủi ro. Không tự gán thẩm quyền pháp lý cho cơ quan khi nguồn chưa xác nhận.",
+            "Title phải là tên báo cáo đánh giá tác động và định hướng chính sách, không có dấu hỏi, tên lý thuyết, IPE/KTCTQT hoặc danh xưng người trình/người nhận.",
+            "Trường usedTheoryIds phải liệt kê 1–3 ID thực sự được dùng trong phần b) của các sự kiện và chỉ được lấy từ ipeTheoryContext.frameworks[].id.",
           ] : []),
           `Sau mỗi câu chứa dữ kiện, số liệu hoặc nhận định lấy từ nguồn, chèn marker dạng [${markerPrefix}1] hoặc [${markerPrefix}1,${markerPrefix}2].`,
           `Chỉ được dùng các source ID sau: ${attemptSources.map((source) => source.id).join(", ") || "không có"}. Không tạo ID mới.`,
@@ -863,6 +880,12 @@ export class ResponsesAiProvider implements AiProvider {
 
     const reviewed = await this.reviewDraft(result.value);
     const citationAudit = auditCitationCoverage(reviewed.draft.sections);
+    const usedTheoryContext = fullIpeContext?.selected.filter((item) => result.value.usedTheoryIds.includes(item.card.id)) || [];
+    const policyAudit = auditPolicyAdvisory(reviewed.draft.title, reviewed.draft.dek, reviewed.draft.sections, usedTheoryContext.map((item) => item.card.nameVi));
+    if (request.mode === "original" && !usedTheoryContext.length) {
+      policyAudit.errors.push("Writer chưa khai báo khung lý thuyết hợp lệ đã sử dụng trong phân tích sự kiện.");
+      policyAudit.status = "failed";
+    }
     const styled = applyCitationStyle(reviewed.draft.sections, registry, request.citationStyle, result.value.citations);
     const citedIds = new Set(styled.citations.map((citation) => citation.id.toUpperCase()));
     const independentUsed = research?.independentSourceIds.filter((id) => citedIds.has(id.toUpperCase())).length || 0;
@@ -879,7 +902,12 @@ export class ResponsesAiProvider implements AiProvider {
     if (citationAudit.status === "failed") {
       diversityWarnings.push(`Kiểm toán citation phát hiện ${citationAudit.severeUncitedClaims.length} câu có số liệu hoặc mốc định lượng nhưng chưa gắn nguồn R; bản live bị chặn xuất HTML cho tới khi tạo lại.`);
     } else if (citationAudit.status === "warning") {
-      diversityWarnings.push(`Kiểm toán citation đánh dấu ${citationAudit.possibleUncitedClaims.length} nhận định thực chứng có thể cần bổ sung nguồn trước khi trình lãnh đạo.`);
+      diversityWarnings.push(`Kiểm toán citation đánh dấu ${citationAudit.possibleUncitedClaims.length} nhận định thực chứng có thể cần bổ sung nguồn trước khi sử dụng.`);
+    }
+    if (policyAudit.status === "failed") {
+      diversityWarnings.push(`Kiểm toán cấu trúc chính sách chưa đạt ${policyAudit.errors.length} tiêu chí bắt buộc; bản live bị chặn xuất HTML cho tới khi tạo lại.`);
+    } else if (policyAudit.status === "warning") {
+      diversityWarnings.push(...policyAudit.warnings);
     }
     const researchUsage = research?.usage;
     const usageParts = [researchUsage, result.usage, reviewed.usage].filter((item): item is ApiUsage => Boolean(item));
@@ -909,14 +937,16 @@ export class ResponsesAiProvider implements AiProvider {
         ...(research ? [`AI đã tự nghiên cứu ${registry.length} nguồn${research.seedDomains.length ? `, trong đó ${research.independentSourceIds.length} nguồn nằm ngoài ${research.seedDomains.length} domain hạt giống` : ", toàn bộ tập nguồn được xây dựng bằng web search"}; dừng khi ${research.stopReason === "coverage_satisfied" ? "hoàn tất các vòng nghiên cứu đã cấu hình với độ phủ bằng chứng" : research.stopReason === "saturation" ? "hai vòng liên tiếp không còn nguồn mới đáng kể" : "chạm guardrail an toàn vận hành"}.`] : []),
       ],
       citationAudit,
+      policyAudit,
       analysisFramework: fullIpeContext ? {
         purpose: "senior_policy_advisory",
         libraryVersion: fullIpeContext.version,
-        theories: fullIpeContext.selected.map((item) => ({
+        theories: usedTheoryContext.map((item) => ({
           id: item.card.id,
           name: item.card.nameVi,
           role: item.role,
           canonicalAttribution: item.card.canonicalAttributions.map((source) => `${source.authors} (${source.year}), ${source.work}`).join("; "),
+          canonicalReferences: item.card.canonicalAttributions.map((source) => `${source.authors}, “${source.work},” ${source.year}.`),
         })),
       } : undefined,
       review: reviewed.review,

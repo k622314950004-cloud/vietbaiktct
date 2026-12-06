@@ -290,7 +290,7 @@ export function StrategyRoom({ mode, plan, onChange, onBack, onApprove, busy }: 
               <div><span>{mode === "synthesis" ? "Bình luận" : "Phân tích"}</span><strong>{plan.intensity}%</strong><small>{intensityLabel(mode, plan.intensity)}</small></div>
             </div>
 
-            {alternativeFormat && (
+            {alternativeFormat && alternativeFormat.id !== selectedFormat.id && (
               <button className="alternative-format" type="button" onClick={() => selectFormat(alternativeFormat.id)}>
                 <span>Phương án thay thế</span><strong>{alternativeFormat.name}</strong><ArrowRight size={14} />
               </button>

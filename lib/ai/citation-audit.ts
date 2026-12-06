@@ -30,11 +30,15 @@ export function auditCitationCoverage(sections: ArticleSection[]): CitationAudit
   const severeUncitedClaims: string[] = [];
   const possibleUncitedClaims: string[] = [];
   for (const sentence of checked) {
-    if (SOURCE_MARKER.test(sentence) || RECOMMENDATION_LANGUAGE.test(sentence) || CONDITIONAL_LANGUAGE.test(sentence)) continue;
-    if (QUANTIFIED_CLAIM.test(sentence)) {
+    if (SOURCE_MARKER.test(sentence)) continue;
+    const withoutPlanningHorizons = sentence
+      .replace(/\b\d+\s*[–-]\s*\d+\s*tháng\b/giu, "")
+      .replace(/\btrong vòng\s+\d+\s*tháng\b/giu, "");
+    if (QUANTIFIED_CLAIM.test(withoutPlanningHorizons)) {
       severeUncitedClaims.push(excerpt(sentence));
       continue;
     }
+    if (RECOMMENDATION_LANGUAGE.test(sentence) || CONDITIONAL_LANGUAGE.test(sentence)) continue;
     if (EMPIRICAL_LANGUAGE.test(sentence)) possibleUncitedClaims.push(excerpt(sentence));
   }
   return {

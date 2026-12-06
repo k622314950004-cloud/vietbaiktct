@@ -250,6 +250,19 @@ export type GenerateResponse = {
     severeUncitedClaims: string[];
     possibleUncitedClaims: string[];
   };
+  policyAudit?: {
+    status: "passed" | "warning" | "failed";
+    checks: {
+      title: boolean;
+      noForbiddenFormality: boolean;
+      executiveSummary: boolean;
+      eventAnalysis: boolean;
+      scenarioAndTimeline: boolean;
+      coordinationAndLongTermPolicy: boolean;
+    };
+    errors: string[];
+    warnings: string[];
+  };
   analysisFramework?: {
     purpose: "senior_policy_advisory";
     libraryVersion: string;
@@ -258,6 +271,7 @@ export type GenerateResponse = {
       name: string;
       role: "primary" | "complementary" | "counter";
       canonicalAttribution: string;
+      canonicalReferences: string[];
     }>;
   };
   review: {

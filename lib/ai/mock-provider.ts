@@ -140,12 +140,12 @@ function buildSteps(mode: GenerateRequest["mode"], format: EditorialFormatId): E
   }
 
   return [
-    { id: "question", agent: "Decision Framer", title: "Chuẩn hóa vấn đề cần quyết định", description: "Xác định quyết định, phạm vi thẩm quyền và tiêu chí lựa chọn.", deliverable: "Câu hỏi trình lãnh đạo", required: true, approval: false, estimatedTokens: 600 },
+    { id: "question", agent: "Decision Framer", title: "Chuẩn hóa vấn đề cần quyết định", description: "Xác định quyết định, phạm vi thẩm quyền và tiêu chí lựa chọn.", deliverable: "Câu hỏi quyết định", required: true, approval: false, estimatedTokens: 600 },
     { id: "evidence", agent: "Evidence & Event Analyst", title: "Lập ma trận sự kiện & bằng chứng", description: "Khóa sự kiện, số liệu, chính sách và bằng chứng phản biện theo nguồn.", deliverable: "Ma trận bằng chứng", required: true, approval: true, estimatedTokens: 1300 },
     { id: "theory", agent: "IPE Framework Retriever", title: "Chọn khung IPE", description: "Chọn khung giải thích cơ chế, chỉ báo quan sát được và giới hạn áp dụng.", deliverable: "Khung cơ chế IPE", required: true, approval: true, estimatedTokens: 900 },
     { id: "impact", agent: "Vietnam Impact Analyst", title: "Phân tích kênh tác động tới Việt Nam", description: "Đánh giá tác động phân bổ, dư địa chính sách và vị thế đàm phán.", deliverable: "Bản đồ truyền dẫn", required: true, approval: true, estimatedTokens: 1500 },
     { id: "options", agent: "Policy Options Analyst", title: "So sánh phương án & đánh đổi", description: "Đối chiếu lợi ích, chi phí, rủi ro phản ứng và năng lực thực thi.", deliverable: "Ma trận phương án", required: true, approval: true, estimatedTokens: 1500 },
-    { id: "write", agent: "Senior Policy Adviser", title: "Soạn kiến nghị ưu tiên", description: "Soạn bản tham vấn trực diện, có chủ thể, công cụ, thời hạn và chỉ báo.", deliverable: "Bản tham vấn trình lãnh đạo", required: true, approval: false, estimatedTokens: 2800 },
+    { id: "write", agent: "Senior Policy Adviser", title: "Soạn kiến nghị ưu tiên", description: "Soạn bản tham vấn trực diện, có chủ thể, công cụ, thời hạn và chỉ báo.", deliverable: "Bản tham vấn hoàn chỉnh", required: true, approval: false, estimatedTokens: 2800 },
     { id: "check", agent: "Red Team / Evidence Auditor", title: "Phản biện & kiểm định", description: "Kiểm tra nguồn, suy luận lý thuyết, thẩm quyền, rủi ro và kiến nghị vượt bằng chứng.", deliverable: "Phiếu thẩm định", required: true, approval: true, estimatedTokens: 1100 },
   ];
 }
@@ -169,7 +169,7 @@ function createPlan(request: GenerateRequest): EditorialPlan {
     : 0;
   const defaultTitle = request.mode === "synthesis"
     ? clean(request.workingTitle, "Dịch chuyển thương mại toàn cầu: Những tín hiệu mới đối với Việt Nam")
-    : clean(request.workingTitle, clean(request.topic, "Kinh tế quốc tế trong một trật tự đang chuyển dịch"));
+    : clean(request.workingTitle, `Tác động từ ${clean(request.topic, "biến động quốc tế").toLowerCase()} đối với Việt Nam: Đánh giá theo nhóm sự kiện, ngành nghề và định hướng ứng phó`);
   const missingInputs = request.mode === "synthesis"
     ? [
         ...(readableSources === 0 ? ["Chưa có nội dung nguồn có thể đọc; URL đơn thuần chưa được hệ thống truy cập."] : []),
@@ -189,8 +189,8 @@ function createPlan(request: GenerateRequest): EditorialPlan {
     provider: "mock",
     workingTitles: [
       defaultTitle,
-      request.mode === "synthesis" ? "Từ tín hiệu quốc tế đến lựa chọn của doanh nghiệp Việt Nam" : `${clean(request.topic, "Chủ đề")}: Các lựa chọn chính sách của Việt Nam`,
-      request.mode === "synthesis" ? "Kinh tế quốc tế tuần này: Dữ kiện, tranh luận và hàm ý Việt Nam" : "Bản tham vấn về tác động và phương án ứng phó của Việt Nam",
+      request.mode === "synthesis" ? "Từ tín hiệu quốc tế đến lựa chọn của doanh nghiệp Việt Nam" : `${clean(request.topic, "Biến động quốc tế")}: Tác động theo ngành và trọng tâm ứng phó của Việt Nam`,
+      request.mode === "synthesis" ? "Kinh tế quốc tế tuần này: Dữ kiện, tranh luận và hàm ý Việt Nam" : "Đánh giá tác động đối với Việt Nam và định hướng phối hợp chính sách trung–dài hạn",
     ],
     selectedTitle: defaultTitle,
     recommendedFormatId: recommended,
@@ -280,37 +280,41 @@ function originalResult(request: OriginalRequest): Omit<GenerateResponse, "id" |
     mode: "original",
     provider: "mock",
     citationStyle: request.citationStyle,
-    title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, `Bản tham vấn về ${topic.toLowerCase()} và lựa chọn của Việt Nam`),
+    title: request.approvedPlan?.selectedTitle || clean(request.workingTitle, `Tác động từ ${topic.toLowerCase()} đối với Việt Nam: Đánh giá theo ngành và định hướng ứng phó`),
     dek:
-      "Bản tham vấn xác định vấn đề cần quyết định, cơ chế kinh tế chính trị quốc tế, kênh tác động tới Việt Nam và các phương án có thể triển khai.",
+      "Báo cáo xác định các sự kiện cần giám sát, kênh tác động tới Việt Nam và phương án phối hợp chính sách cần tiếp tục kiểm chứng.",
     outline: [
-      "Nhận định điều hành",
-      "Diễn biến và bằng chứng then chốt",
-      "Cơ chế IPE và kênh tác động tới Việt Nam",
-      "Các phương án và đánh đổi chính sách",
-      "Kiến nghị ưu tiên, lộ trình và chỉ báo",
+      "Tóm tắt điều hành",
+      "Phần I. Đánh giá tác động theo từng sự kiện trọng yếu đối với Việt Nam và các ngành nghề",
+      "Phần II. Kịch bản diễn biến và lộ trình các mốc cần giám sát",
+      "Phần III. Kết luận, giải pháp phối hợp các bên và hàm ý chính sách vĩ mô",
     ],
     sections: [
       {
-        heading: "Nhận định điều hành",
+        heading: "Tóm tắt điều hành",
         body:
-          `Vấn đề ${topic.toLowerCase()} cần được xem xét như một quyết định liên ngành. Bản mô phỏng chưa có nguồn live nên chưa đưa ra kết luận thực chứng hoặc phân công cơ quan.`,
+          `- ${topic} cần được đánh giá theo cơ chế liên ngành.\n- Tác động đối với Việt Nam có cả rủi ro và cơ hội nhưng bản mô phỏng chưa có nguồn live.\n- Trọng tâm trước mắt là hoàn thiện bằng chứng, thẩm quyền và chỉ báo giám sát.`,
       },
       {
-        heading: "Cơ chế và tác động tới Việt Nam",
+        heading: "Phần I. Đánh giá tác động theo từng sự kiện trọng yếu đối với Việt Nam và các ngành nghề",
         body:
-          `${thesis}. Nhận định này phải được kiểm tra bằng sự kiện, dữ liệu thương mại, văn bản chính sách và nguồn phản biện; lý thuyết IPE chỉ dùng để giải thích cơ chế truyền dẫn.`,
+          `### Sự kiện 1. Diễn biến cần xác minh\n\na) Diễn biến sự kiện thực tiễn: bản mô phỏng chưa gọi nguồn live.\n\nb) Cơ chế tác động: ${thesis}. Khung lý thuyết chỉ dùng để giải thích cơ chế sau khi có bằng chứng.\n\nc) Hệ lụy cấp vĩ mô đối với Việt Nam: chưa đủ dữ liệu để kết luận.\n\nd) Tác động theo nhóm ngành:\n\n| Nhóm ngành / Lĩnh vực | Chiều hướng tác động | Cơ chế tác động và biểu hiện cụ thể |\n|---|---|---|\n| Sản xuất | Chưa xác định | Cần dữ liệu nguồn live |\n| Logistics | Chưa xác định | Cần dữ liệu nguồn live |\n| Công nghệ | Chưa xác định | Cần dữ liệu nguồn live |`,
       },
       {
-        heading: "Phương án và kiến nghị ưu tiên",
+        heading: "Phần II. Kịch bản diễn biến và lộ trình các mốc cần giám sát",
         body:
-          "Cần so sánh tối thiểu hai phương án theo lợi ích, chi phí, phản ứng đối tác và năng lực thực thi. Kiến nghị cuối phải nêu đầu mối phù hợp, công cụ, thời hạn, chỉ báo kết quả và điều kiện xem xét lại.",
+          "Cảnh báo nhận thức: không ngoại suy tuyến tính và không gán xác suất khi thiếu nguồn. Kịch bản cơ sở là tiếp tục thu thập bằng chứng.\n\n| Kịch bản | Công cụ pháp lý & dấu hiệu nhận diện | Tác động chuỗi cung ứng / thị trường | Rủi ro & áp lực tới Việt Nam | Trọng tâm ứng phó vĩ mô |\n|---|---|---|---|---|\n| Cơ sở | Chưa xác định | Chưa xác định | Chưa xác định | Bổ sung nguồn |\n| Bất lợi | Chưa xác định | Chưa xác định | Chưa xác định | Chuẩn bị dự phòng |\n| Thuận lợi | Chưa xác định | Chưa xác định | Chưa xác định | Đánh giá cơ hội |\n\n| Mốc thời gian | Sự kiện pháp lý / Chính sách | Trọng tâm theo dõi điều hành |\n|---|---|---|\n| Chưa xác định | Cần nguồn live | Xác minh dữ kiện |",
+      },
+      {
+        heading: "Phần III. Kết luận, giải pháp phối hợp các bên và hàm ý chính sách vĩ mô",
+        body:
+          "### 1. Kết luận đánh giá tổng quát\nChưa đủ bằng chứng để kết luận.\n\n### 2. Giải pháp phối hợp triển khai\n\n| Khối chủ thể thực thi | Nhiệm vụ trọng tâm | Sản phẩm / Công cụ cốt lõi | Tiến độ ưu tiên |\n|---|---|---|---|\n| Điều phối liên ngành Trung ương | Xác minh thẩm quyền | Ma trận chính sách | Ngắn hạn |\n| Quản lý đầu tư và chính quyền địa phương | Rà soát dữ liệu | Hồ sơ giám sát | Ngắn hạn |\n| Ngoại giao kinh tế và thương mại quốc tế | Thu thập thông tin | Kênh đối thoại | Liên tục |\n| Tập đoàn, doanh nghiệp ngành hàng và hiệp hội | Đánh giá rủi ro | Phương án tuân thủ | Ngắn hạn |\n\n### 3. Hàm ý chính sách vĩ mô trung–dài hạn\n- Củng cố chủ quyền chính sách.\n- Nâng cấp thể chế và dữ liệu.\n- Giảm rủi ro liên kết vấn đề.\n- Đầu tư vào nền tảng cạnh tranh dài hạn.",
       },
     ],
     citations: [],
     warnings: [
       "Bản tham vấn đang ở chế độ mô phỏng và chưa có nguồn kiểm chứng.",
-      "Cần bổ sung dữ liệu gốc, khung IPE được truy hồi và phản biện chuyên gia trước khi trình lãnh đạo.",
+      "Cần bổ sung dữ liệu gốc, khung lý thuyết được truy hồi và phản biện chuyên gia trước khi sử dụng.",
     ],
     review: {
       status: "skipped",

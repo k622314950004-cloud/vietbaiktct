@@ -16,7 +16,7 @@ export type IpeTheoryContext = {
 };
 
 function normalize(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
 }
 
 function retrievalText(request: OriginalRequest) {

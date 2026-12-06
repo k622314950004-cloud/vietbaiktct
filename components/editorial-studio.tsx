@@ -200,7 +200,7 @@ export function EditorialStudio() {
   const [lenses, setLenses] = useState<string[]>(["Địa kinh tế & quyền lực", "Chuỗi giá trị toàn cầu", "Năng lực thực thi Việt Nam"]);
   const [evidenceNotes, setEvidenceNotes] = useState("");
   const [originalLength, setOriginalLength] = useState(1800);
-  const [originalCitationStyle, setOriginalCitationStyle] = useState<CitationStyle>("apa7");
+  const [originalCitationStyle, setOriginalCitationStyle] = useState<CitationStyle>("ieee");
   const [originalState, setOriginalState] = useState<RunState>("idle");
   const [originalResult, setOriginalResult] = useState<GenerateResponse | null>(null);
   const [originalView, setOriginalView] = useState<OriginalView>("outline");
@@ -497,7 +497,7 @@ export function EditorialStudio() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         article: activeResult,
-        category: activePlan ? formatLabels[activePlan.selectedFormatId] || "Tham vấn Kinh tế–Chính trị Quốc tế" : "Tham vấn Kinh tế–Chính trị Quốc tế",
+        category: activePlan ? formatLabels[activePlan.selectedFormatId] || "Báo cáo đánh giá tác động và định hướng chính sách" : "Báo cáo đánh giá tác động và định hướng chính sách",
         author: "Tổ chuyên gia tham vấn chính sách",
         publishedAt: new Date().toISOString(),
         keywords: activePlan?.selectedAspects?.length ? activePlan.selectedAspects : mode === "original" ? lenses : commentaryAspects,
@@ -1277,7 +1277,7 @@ function OutlineBoard({ result, onContinue }: { result: GenerateResponse; onCont
         ))}
       </ol>
       <div className="outline-footer">
-        <div><CircleAlert size={16} /><span>Kiểm tra thứ tự ưu tiên, thẩm quyền và bằng chứng trước khi trình.</span></div>
+        <div><CircleAlert size={16} /><span>Kiểm tra thứ tự ưu tiên, thẩm quyền và bằng chứng trước khi sử dụng.</span></div>
         <button type="button" className="primary-cta compact" onClick={onContinue}>
           Mở bản tham vấn <ArrowRight size={16} />
         </button>
@@ -1290,11 +1290,11 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
   return (
     <article className="article-preview">
       <header>
-        <span className="article-section">Tham vấn kinh tế chính trị quốc tế • Bản làm việc</span>
+        <span className="article-section">Báo cáo đánh giá tác động và định hướng chính sách • Bản làm việc</span>
         <h2>{result.title}</h2>
         <p className="article-dek">{result.dek}</p>
         <div className="article-meta">
-          <span>Đơn vị tham mưu</span><span>•</span><span>Đọc khoảng {Math.max(4, Math.round(result.sections.reduce((sum, section) => sum + section.body.length, 0) / 850))} phút</span><span>•</span><span>{result.review.model}</span>
+          <span>Bản làm việc</span><span>•</span><span>{result.review.model}</span>
         </div>
       </header>
       <div className="article-body">
@@ -1307,18 +1307,30 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
       </div>
       {result.analysisFramework && (
         <aside className="citation-box">
-          <h4><BookOpenCheck size={15} /> Khung phân tích IPE đã truy hồi</h4>
+          <h4><BookOpenCheck size={15} /> Nguồn công trình lý thuyết đã truy hồi</h4>
           {result.analysisFramework.theories.map((theory, index) => (
             <div key={theory.id}>
               <span>{index + 1}</span>
-              <p><strong>{theory.name}</strong><small>{theory.role === "primary" ? "Khung chính" : theory.role === "complementary" ? "Khung bổ trợ" : "Khung phản biện"} · {theory.canonicalAttribution}</small></p>
+              <p><strong>{theory.name}</strong><small>{theory.role === "primary" ? "Khung chính" : theory.role === "complementary" ? "Khung bổ trợ" : "Khung phản biện"} · {(theory.canonicalReferences || [theory.canonicalAttribution]).join("; ")}</small></p>
             </div>
           ))}
         </aside>
       )}
+      {result.policyAudit?.status === "failed" && (
+        <div className="warning-box">
+          <CircleAlert size={17} />
+          <div><strong>Chưa đạt bộ tiêu chí báo cáo chính sách</strong>{result.policyAudit.errors.map((item) => <p key={item}>{item}</p>)}</div>
+        </div>
+      )}
+      {result.citationAudit?.status === "failed" && (
+        <div className="warning-box">
+          <CircleAlert size={17} />
+          <div><strong>Câu định lượng chưa có nguồn</strong>{result.citationAudit.severeUncitedClaims.map((item) => <p key={item}>{item}</p>)}</div>
+        </div>
+      )}
       {result.citations.length > 0 && (
         <aside className="citation-box">
-          <h4><Link2 size={15} /> Tài liệu tham khảo · {CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle}</h4>
+          <h4><Link2 size={15} /> Nguồn sự kiện và văn bản chính sách · {CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle}</h4>
           {result.citations.map((citation, index) => (
             <div key={citation.id} id={`citation-${citation.id}`}>
               <span>[{index + 1}]</span>
@@ -1334,7 +1346,7 @@ function ArticlePreview({ result }: { result: GenerateResponse }) {
       )}
       <div className="warning-box">
         <CircleAlert size={17} />
-        <div><strong>Thẩm định trước khi trình lãnh đạo</strong>{result.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>
+        <div><strong>Thẩm định trước khi sử dụng</strong>{result.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>
       </div>
     </article>
   );
@@ -1359,7 +1371,7 @@ function TokenSidebar({ stage, state, usage, providerStatus }: { stage: Workflow
     : state === "running"
       ? "Các agent đang tạo nội dung theo kế hoạch bạn đã duyệt."
       : state === "done"
-        ? "Bản tham vấn đã sẵn sàng. Hãy kiểm tra bằng chứng, thẩm quyền và cảnh báo trước khi trình."
+        ? "Bản tham vấn đã sẵn sàng. Hãy kiểm tra bằng chứng, thẩm quyền và cảnh báo trước khi sử dụng."
         : stageGuidance[stage];
 
   return (
@@ -1452,10 +1464,10 @@ function ApiModal({ status, onClose }: { status: ProviderStatus; onClose: () => 
 function articleToText(result: GenerateResponse) {
   const sections = result.sections.map((section) => `${section.heading}\n${section.body}`).join("\n\n");
   const frameworks = result.analysisFramework?.theories.length
-    ? `\n\nKHUNG PHÂN TÍCH IPE\n${result.analysisFramework.theories.map((item) => `- ${item.name} (${item.role}): ${item.canonicalAttribution}`).join("\n")}`
+    ? `\n\nNGUỒN CÔNG TRÌNH LÝ THUYẾT\n${result.analysisFramework.theories.flatMap((item) => (item.canonicalReferences || [item.canonicalAttribution]).map((reference) => `- ${item.name}: ${reference}`)).join("\n")}`
     : "";
   const citations = result.citations.length
-    ? `\n\nTÀI LIỆU THAM KHẢO (${CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle})\n${result.citations.map((item) => `${item.formatted || `[${item.id}] ${item.label}`}${item.url ? ` — ${item.url}` : ""}`).join("\n")}`
+    ? `\n\nNGUỒN SỰ KIỆN VÀ VĂN BẢN CHÍNH SÁCH (${CITATION_STYLES.find((style) => style.value === result.citationStyle)?.label || result.citationStyle})\n${result.citations.map((item) => `${item.formatted || `[${item.id}] ${item.label}`}${item.url ? ` — ${item.url}` : ""}`).join("\n")}`
     : "";
   const warnings = `\n\nLƯU Ý\n${result.warnings.map((warning) => `- ${warning}`).join("\n")}`;
   return `${result.title}\n\n${result.dek}\n\n${sections}${frameworks}${citations}${warnings}`;

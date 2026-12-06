@@ -57,6 +57,12 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
+    if (body.article.provider === "live" && body.article.policyAudit?.status === "failed") {
+      return NextResponse.json(
+        { error: "Bản tham vấn chưa đạt cấu trúc bắt buộc hoặc còn thể thức/danh xưng bị cấm nên chưa thể xuất HTML." },
+        { status: 409 },
+      );
+    }
     const customTemplatePath = process.env.ARTICLE_MASTER_TEMPLATE_PATH;
     const master = customTemplatePath
       ? await readFile(/* turbopackIgnore: true */ customTemplatePath, "utf8")

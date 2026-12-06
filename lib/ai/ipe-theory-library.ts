@@ -8,6 +8,8 @@ export type IpeTheoryId =
   | "open-economy-politics"
   | "complex-interdependence"
   | "strategic-trade"
+  | "regulatory-arbitrage-trade-diversion"
+  | "strategic-hedging"
   | "institutional-political-economy"
   | "developmental-state"
   | "structural-power";
@@ -43,7 +45,7 @@ export const IPE_THEORY_LIBRARY: IpeTheoryCard[] = [
     vietnamTransmissionChannels: ["tiếp cận thị trường", "sàng lọc đầu tư", "nội địa hóa", "kiểm soát xuất khẩu", "dịch chuyển chuỗi cung ứng"],
     policyQuestions: ["Việt Nam cần giảm lệ thuộc ở khâu nào?", "Can thiệp nào tạo năng lực mà không khóa chặt nguồn lực?"],
     limits: ["Dễ đánh giá thấp chi phí bảo hộ và trả đũa", "Không tự chứng minh mọi chính sách đều có động cơ an ninh"],
-    triggerTerms: ["an ninh kinh tế", "tự chủ", "bảo hộ", "công nghiệp chiến lược", "friendshoring", "de-risking", "kiểm soát xuất khẩu", "nội địa hóa"],
+    triggerTerms: ["an ninh kinh tế", "tự chủ", "bảo hộ", "công nghiệp chiến lược", "friendshoring", "de-risking", "kiểm soát xuất khẩu", "nội địa hóa", "techno-mercantilism", "trọng thương công nghệ"],
     counterFrames: ["liberal-institutionalism", "open-economy-politics"],
     canonicalAttributions: [
       { authors: "Friedrich List", year: 1841, work: "The National System of Political Economy" },
@@ -134,7 +136,7 @@ export const IPE_THEORY_LIBRARY: IpeTheoryCard[] = [
     counterFrames: ["complex-interdependence", "liberal-institutionalism"],
     canonicalAttributions: [
       { authors: "David A. Baldwin", year: 1985, work: "Economic Statecraft" },
-      { authors: "Henry Farrell and Abraham L. Newman", year: 2019, work: "Weaponized Interdependence" },
+      { authors: "Henry Farrell and Abraham L. Newman", year: 2019, work: "Weaponized Interdependence: How Global Economic Networks Shape State Coercion" },
     ],
     evidencePolicy: "analytical_framework_only",
   },
@@ -162,13 +164,13 @@ export const IPE_THEORY_LIBRARY: IpeTheoryCard[] = [
     nameVi: "Phụ thuộc lẫn nhau phức hợp và bất cân xứng",
     nameEn: "Complex Interdependence",
     family: "networks",
-    coreMechanism: "Nhiều kênh quan hệ và không có thứ bậc vấn đề cố định làm gia tăng hợp tác, nhưng bất cân xứng về độ nhạy và tính dễ tổn thương vẫn tạo quyền lực mặc cả.",
-    causalChain: ["mạng lưới liên kết đa kênh", "độ nhạy trước cú sốc", "khả năng thay thế khác nhau", "quyền lực từ bất cân xứng"],
-    diagnosticQuestions: ["Bên nào nhạy cảm hơn trong ngắn hạn?", "Bên nào khó thay thế hơn trong dài hạn?", "Các kênh thương mại, tài chính và chính trị liên kết ra sao?"],
+    coreMechanism: "Nhiều kênh quan hệ và không có thứ bậc vấn đề cố định làm gia tăng hợp tác, nhưng bất cân xứng về độ nhạy/tính dễ tổn thương và liên kết vấn đề vẫn tạo quyền lực mặc cả.",
+    causalChain: ["mạng lưới liên kết đa kênh", "độ nhạy trước cú sốc", "khả năng thay thế khác nhau", "liên kết nhượng bộ giữa các lĩnh vực", "quyền lực từ bất cân xứng"],
+    diagnosticQuestions: ["Bên nào nhạy cảm hơn trong ngắn hạn?", "Bên nào khó thay thế hơn trong dài hạn?", "Chủ thể mạnh đang liên kết thuế quan, xuất xứ, an ninh hay công nghệ để tạo đòn bẩy nào?"],
     vietnamTransmissionChannels: ["thương mại", "đầu tư", "kiều hối và tài chính", "công nghệ", "ngoại giao đa phương", "logistics"],
     policyQuestions: ["Cần giảm tính dễ tổn thương nào trước?", "Kênh quan hệ nào có thể tạo đòn bẩy hoặc phương án thay thế?"],
     limits: ["Liên kết không đồng nghĩa với hòa bình", "Cần tách độ nhạy ngắn hạn khỏi tính dễ tổn thương dài hạn"],
-    triggerTerms: ["phụ thuộc", "bất cân xứng", "mạng lưới", "kết nối", "thương mại đầu tư", "dễ tổn thương", "đa dạng hóa"],
+    triggerTerms: ["phụ thuộc", "bất cân xứng", "mạng lưới", "kết nối", "thương mại đầu tư", "dễ tổn thương", "đa dạng hóa", "liên kết vấn đề", "issue linkage", "điều tra xuất xứ", "phòng vệ thương mại"],
     counterFrames: ["geoeconomics-economic-statecraft", "economic-nationalism"],
     canonicalAttributions: [{ authors: "Robert O. Keohane and Joseph S. Nye", year: 1977, work: "Power and Interdependence" }],
     evidencePolicy: "analytical_framework_only",
@@ -190,6 +192,38 @@ export const IPE_THEORY_LIBRARY: IpeTheoryCard[] = [
     evidencePolicy: "analytical_framework_only",
   },
   {
+    id: "regulatory-arbitrage-trade-diversion",
+    nameVi: "Chênh lệch quy định, dịch chuyển thương mại và rủi ro trung chuyển",
+    nameEn: "Regulatory Arbitrage and Trade Diversion",
+    family: "trade-governance",
+    coreMechanism: "Chênh lệch chế độ quản lý và hàng rào thương mại làm doanh nghiệp tái định tuyến thương mại, tái cấu trúc pháp nhân hoặc chuyển công đoạn tối thiểu; điều này tạo cơ hội chuyển hướng nhưng cũng làm tăng rủi ro xuất xứ, trung chuyển và lách kiểm soát.",
+    causalChain: ["chênh lệch thuế/quy định", "động cơ tái định tuyến", "dịch chuyển thương mại hoặc pháp nhân", "tăng giám sát xuất xứ và nguy cơ biện pháp thứ cấp"],
+    diagnosticQuestions: ["Dòng hàng thay đổi do năng lực sản xuất hay chênh lệch quy định?", "Mức chuyển đổi thực chất tại Việt Nam là bao nhiêu?", "Tiêu chí xuất xứ, chủ sở hữu hưởng lợi và điểm kiểm soát nào đang được siết?"],
+    vietnamTransmissionChannels: ["chuyển hướng đơn hàng", "điều tra xuất xứ", "công ty vỏ bọc", "lách trừng phạt", "hải quan và dữ liệu chủ sở hữu", "uy tín thị trường"],
+    policyQuestions: ["Cần cơ chế sàng lọc và truy xuất nào để phân biệt đầu tư thực chất với trung chuyển?", "Làm sao tận dụng trade diversion mà không tích lũy rủi ro pháp lý?"],
+    limits: ["Dịch chuyển thương mại không đồng nghĩa với dịch chuyển năng lực", "Regulatory arbitrage là cơ chế hành vi, không phải mọi tái cấu trúc doanh nghiệp đều là lách luật"],
+    triggerTerms: ["trung chuyển", "lẩn tránh", "lách", "xuất xứ", "công ty vỏ bọc", "trade diversion", "dịch chuyển thương mại", "regulatory arbitrage", "hải quan", "trừng phạt"],
+    counterFrames: ["structuralism-dependency-gvc", "institutional-political-economy"],
+    canonicalAttributions: [{ authors: "Jacob Viner", year: 1950, work: "The Customs Union Issue" }],
+    evidencePolicy: "analytical_framework_only",
+  },
+  {
+    id: "strategic-hedging",
+    nameVi: "Phòng ngừa rủi ro chiến lược và đa dạng hóa có chọn lọc",
+    nameEn: "Strategic Hedging",
+    family: "foreign-economic-policy",
+    coreMechanism: "Quốc gia duy trì các lựa chọn đối nghịch có kiểm soát—gắn kết, bảo hiểm, đa dạng hóa và tránh liên kết cứng—để hạn chế rủi ro khi ý đồ và phân bổ quyền lực còn bất định.",
+    causalChain: ["bất định chiến lược", "tránh lựa chọn phe cứng", "đa dạng hóa quan hệ và năng lực dự phòng", "duy trì dư địa điều chỉnh"],
+    diagnosticQuestions: ["Bất định nào chưa thể giải quyết bằng cam kết đơn tuyến?", "Các trụ cột gắn kết và bảo hiểm có cân bằng không?", "Lựa chọn nào làm giảm hay thu hẹp chủ quyền chính sách?"],
+    vietnamTransmissionChannels: ["đa dạng hóa thị trường", "đối tác công nghệ", "ngoại giao kinh tế", "tiêu chuẩn cạnh tranh", "hạ tầng chiến lược", "dư địa đàm phán"],
+    policyQuestions: ["Danh mục đối tác và nền tảng dự phòng nào giữ được dư địa chính sách?", "Ngưỡng nào buộc phải điều chỉnh mức gắn kết hoặc bảo hiểm?"],
+    limits: ["Hedging không đồng nghĩa với trung lập hoặc cân bằng cơ học", "Chiến lược có thể mất hiệu lực nếu chi phí mơ hồ tăng hoặc các bên ép lựa chọn"],
+    triggerTerms: ["hedging", "phòng ngừa chiến lược", "cân bằng", "đa dạng hóa đối tác", "không chọn phe", "tự chủ chiến lược", "dư địa chính sách", "ngoại giao kinh tế"],
+    counterFrames: ["economic-nationalism", "hegemonic-stability"],
+    canonicalAttributions: [{ authors: "Cheng-Chwee Kuik", year: 2008, work: "The Essence of Hedging: Malaysia and Singapore’s Response to a Rising China" }],
+    evidencePolicy: "analytical_framework_only",
+  },
+  {
     id: "institutional-political-economy",
     nameVi: "Kinh tế chính trị thể chế và tính bổ trợ thể chế",
     nameEn: "Institutional Political Economy",
@@ -198,9 +232,9 @@ export const IPE_THEORY_LIBRARY: IpeTheoryCard[] = [
     causalChain: ["thiết kế và chất lượng thể chế", "động cơ và chi phí giao dịch", "hành vi doanh nghiệp và nhà nước", "kết quả phát triển và khả năng thích ứng"],
     diagnosticQuestions: ["Nút thắt là quy định, phối hợp hay năng lực thực thi?", "Các thể chế bổ trợ hay triệt tiêu nhau?", "Ai có quyền và nguồn lực thực hiện?"],
     vietnamTransmissionChannels: ["chất lượng quy định", "phối hợp trung ương–địa phương", "thực thi", "môi trường đầu tư", "năng lực dữ liệu"],
-    policyQuestions: ["Cần sửa luật, quy trình hay năng lực tổ chức?", "Thiết kế nào tạo cam kết và trách nhiệm giải trình?"],
+    policyQuestions: ["Cần sửa luật, quy trình hay năng lực tổ chức?", "Thiết kế nào tạo cam kết, trách nhiệm giải trình và vốn tín nhiệm thể chế với nhà đầu tư/đối tác?"],
     limits: ["Khái niệm rộng, cần chỉ rõ thể chế và cơ chế", "Không đồng nhất mô hình thể chế giữa các nước"],
-    triggerTerms: ["thể chế", "thực thi", "phối hợp", "năng lực nhà nước", "quy định", "cải cách", "môi trường đầu tư"],
+    triggerTerms: ["thể chế", "thực thi", "phối hợp", "năng lực nhà nước", "quy định", "cải cách", "môi trường đầu tư", "tín nhiệm thể chế", "institutional trust capital"],
     counterFrames: ["open-economy-politics", "structural-power"],
     canonicalAttributions: [
       { authors: "Douglass C. North", year: 1990, work: "Institutions, Institutional Change and Economic Performance" },
@@ -239,7 +273,7 @@ export const IPE_THEORY_LIBRARY: IpeTheoryCard[] = [
     vietnamTransmissionChannels: ["tài chính quốc tế", "tiêu chuẩn công nghệ", "tri thức và dữ liệu", "mạng sản xuất", "an ninh kinh tế"],
     policyQuestions: ["Năng lực cấu trúc nào cần xây dựng thay vì chỉ ứng phó sự kiện?", "Liên minh hoặc tiêu chuẩn nào mở rộng phạm vi lựa chọn?"],
     limits: ["Khó đo lường trực tiếp", "Cần gắn khái niệm rộng với chỉ báo quan sát được"],
-    triggerTerms: ["quyền lực cấu trúc", "tài chính", "tri thức", "tiêu chuẩn", "dữ liệu", "sản xuất", "an ninh", "luật chơi"],
+    triggerTerms: ["quyền lực cấu trúc", "tài chính", "tri thức", "tiêu chuẩn", "dữ liệu", "sản xuất", "an ninh", "luật chơi", "đạo luật an ninh quốc gia", "trợ cấp công nghiệp", "định chuẩn công nghệ"],
     counterFrames: ["institutional-political-economy", "complex-interdependence"],
     canonicalAttributions: [{ authors: "Susan Strange", year: 1988, work: "States and Markets" }],
     evidencePolicy: "analytical_framework_only",
