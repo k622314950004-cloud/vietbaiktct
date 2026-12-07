@@ -25,6 +25,7 @@ function isInput(value: unknown): value is ArticleHtmlExportInput {
   });
   return Boolean(article && typeof article.title === "string" && article.title.length <= 1_000 && validSections && validCitations) &&
     typeof input.category === "string" && typeof input.author === "string" && typeof input.publishedAt === "string" &&
+    (input.allowCitationAuditWarning === undefined || typeof input.allowCitationAuditWarning === "boolean") &&
     Array.isArray(input.keywords) && input.keywords.every((item) => typeof item === "string") &&
     ["vcci_numeric", "ieee", "apa7", "chicago_author_date", "chicago-author-date", "harvard", "vancouver", "footnote"].includes(String(input.citationStyle));
 }
@@ -51,9 +52,9 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    if (body.article.provider === "live" && body.article.citationAudit?.status === "failed") {
+    if (body.article.provider === "live" && body.article.citationAudit?.status === "failed" && !body.allowCitationAuditWarning) {
       return NextResponse.json(
-        { error: "Bản tham vấn còn câu có số liệu hoặc mốc định lượng chưa gắn citation R nên chưa thể xuất HTML." },
+        { error: "Bản tham vấn còn câu định lượng cần kiểm tra. Bạn có thể xuất kèm cảnh báo citation sau khi xác nhận trên giao diện." },
         { status: 409 },
       );
     }

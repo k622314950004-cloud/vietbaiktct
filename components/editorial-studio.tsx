@@ -485,6 +485,13 @@ export function EditorialStudio() {
 
   const requestMasterHtml = async () => {
     if (!activeResult) throw new Error("Chưa có bản thảo để xuất HTML.");
+    let allowCitationAuditWarning = false;
+    if (activeResult.citationAudit?.status === "failed") {
+      allowCitationAuditWarning = window.confirm(
+        `Kiểm toán tự động còn đánh dấu ${activeResult.citationAudit.severeUncitedClaims.length} câu định lượng cần kiểm tra nguồn.\n\nBạn có muốn xuất HTML kèm cảnh báo nổi bật và danh sách các câu cần đối chiếu không?`,
+      );
+      if (!allowCitationAuditWarning) throw new Error("Đã hủy xuất HTML để tiếp tục kiểm tra citation.");
+    }
     const formatLabels: Record<string, string> = {
       report_digest: "Lược giải báo cáo chuyên sâu",
       multi_source_synthesis: "Tổng hợp phân tích đa nguồn",
@@ -502,6 +509,7 @@ export function EditorialStudio() {
         publishedAt: new Date().toISOString(),
         keywords: activePlan?.selectedAspects?.length ? activePlan.selectedAspects : mode === "original" ? lenses : commentaryAspects,
         citationStyle: activeResult.citationStyle,
+        allowCitationAuditWarning,
       }),
     });
     const raw = await response.text();

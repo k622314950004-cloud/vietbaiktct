@@ -7,6 +7,7 @@ export type ArticleHtmlExportInput = {
   publishedAt: string;
   keywords: string[];
   citationStyle: CitationStyle;
+  allowCitationAuditWarning?: boolean;
 };
 
 const SECTION_IDS = ["hai-truc", "ba-kich-ban", "tin-hieu", "tac-dong-viet-nam", "kien-nghi"];
@@ -184,6 +185,15 @@ function renderIpeFrameworks(article: GenerateResponse) {
   return `<section class="references-section" id="khung-ipe"><h2>Nguồn công trình lý thuyết được truy hồi</h2><p>Các khung dưới đây là công cụ giải thích cơ chế, không thay thế bằng chứng thực chứng.</p><ol>${items}</ol></section>`;
 }
 
+function renderCitationAuditWarning(input: ArticleHtmlExportInput) {
+  const audit = input.article.citationAudit;
+  if (!input.allowCitationAuditWarning || audit?.status !== "failed") return "";
+  const claims = audit.severeUncitedClaims
+    .map((claim) => `<li>${escapeHtml(claim)}</li>`)
+    .join("");
+  return `<aside class="legal-disclaimer"><strong>Cảnh báo kiểm chứng citation:</strong> File được xuất theo xác nhận của người dùng dù kiểm toán tự động còn đánh dấu ${audit.severeUncitedClaims.length} câu định lượng cần đối chiếu nguồn. Không sử dụng các câu dưới đây làm căn cứ quyết định trước khi kiểm tra thủ công.<ul>${claims}</ul></aside>`;
+}
+
 function renderRelated(article: GenerateResponse) {
   const linked = article.citations.filter((citation) => safeHttpUrl(citation.url)).slice(0, 3);
   if (!linked.length) return "          <li><span class=\"related-source\">Chưa có nguồn trực tuyến được đính kèm.</span></li>";
@@ -226,7 +236,7 @@ export function renderArticleHtml(master: string, input: ArticleHtmlExportInput)
   html = replaceRequired(html, /<aside class="share-rail"[\s\S]*?<\/aside>/i, "", "share rail");
   html = replaceRequired(html, /<div class="mobile-share"[\s\S]*?<\/div>/i, "", "mobile share");
   html = replaceRequired(html, /<aside class="key-takeaways" aria-label="Điểm nhấn chính">[\s\S]*?<\/aside>/i, `<aside class="key-takeaways" aria-label="Điểm nhấn chính"><div class="key-takeaways-title">Nhận định điều hành</div><ul>${summaryItems || `<li>${inline(article.dek)}</li>`}</ul></aside>`, "executive summary");
-  const articleBody = `<article class="article-body">\n        <p><strong>${inline(article.dek)}</strong></p>\n\n${renderSections(article)}\n\n        <div class="closing-callout">${inline(article.warnings[0] || "Bản tham vấn cần được kiểm tra dữ kiện, thẩm quyền và nguồn trước khi sử dụng.")}</div>\n\n        ${renderIpeFrameworks(article)}\n\n        <section class="references-section" id="tai-lieu-tham-khao"><h2>Nguồn sự kiện và văn bản chính sách (Chuẩn ${citationStyleLabel(input.citationStyle)})</h2><ol class="ieee-list">\n${renderReferences(article, input.citationStyle)}\n        </ol></section>\n\n        <div class="article-tags"><span class="tags-label">Từ khóa phân tích:</span>${tags}</div>\n\n        <div class="legal-disclaimer"><strong>Lưu ý sử dụng:</strong> Đây là bản tham vấn hỗ trợ quyết định, không phải quyết định hành chính và không thay thế ý kiến pháp lý, đầu tư hoặc thương mại chuyên nghiệp. Dữ kiện, thẩm quyền cơ quan và điều kiện thực thi phải được đối chiếu với tài liệu gốc trước khi sử dụng.</div>\n      </article>`;
+  const articleBody = `<article class="article-body">\n        <p><strong>${inline(article.dek)}</strong></p>\n\n${renderSections(article)}\n\n        <div class="closing-callout">${inline(article.warnings[0] || "Bản tham vấn cần được kiểm tra dữ kiện, thẩm quyền và nguồn trước khi sử dụng.")}</div>\n\n        ${renderCitationAuditWarning(input)}\n\n        ${renderIpeFrameworks(article)}\n\n        <section class="references-section" id="tai-lieu-tham-khao"><h2>Nguồn sự kiện và văn bản chính sách (Chuẩn ${citationStyleLabel(input.citationStyle)})</h2><ol class="ieee-list">\n${renderReferences(article, input.citationStyle)}\n        </ol></section>\n\n        <div class="article-tags"><span class="tags-label">Từ khóa phân tích:</span>${tags}</div>\n\n        <div class="legal-disclaimer"><strong>Lưu ý sử dụng:</strong> Đây là bản tham vấn hỗ trợ quyết định, không phải quyết định hành chính và không thay thế ý kiến pháp lý, đầu tư hoặc thương mại chuyên nghiệp. Dữ kiện, thẩm quyền cơ quan và điều kiện thực thi phải được đối chiếu với tài liệu gốc trước khi sử dụng.</div>\n      </article>`;
   html = replaceRequired(html, /<article class="article-body">[\s\S]*?<\/article>/i, articleBody, "article body");
   const sidebar = `<aside class="sidebar" aria-label="Thông tin bổ trợ"><div class="widget"><div class="widget-title">Mục lục bản tham vấn</div><ul class="toc-list" id="tocList">${toc}</ul></div><div class="widget"><div class="widget-title">Thông tin tham vấn</div><ul class="timeline-mini"><li><span class="timeline-date">Sản phẩm</span>${escapeHtml(category)}</li><li><span class="timeline-date">Đơn vị soạn</span>${escapeHtml(author)}</li><li><span class="timeline-date">Ngày cập nhật</span>${escapeHtml(date)}</li></ul></div><div class="widget"><div class="widget-title">Nguồn liên quan</div><ul class="related-list">${renderRelated(article)}</ul></div><div class="widget"><div class="widget-title">Nguyên tắc sử dụng</div><p>Phân biệt dữ kiện có nguồn, suy luận lý thuyết và kiến nghị. Kiểm tra lại thẩm quyền, chi phí và điều kiện thực thi trước khi sử dụng.</p></div></aside>`;
   html = replaceRequired(html, /<aside class="sidebar" aria-label="Thông tin bổ trợ">[\s\S]*?<\/aside>/i, sidebar, "sidebar");
