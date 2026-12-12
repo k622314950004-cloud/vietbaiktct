@@ -771,28 +771,39 @@ export class ResponsesAiProvider implements AiProvider {
       const reverted: string[] = [];
       let reviewedTitle = reviewable.title;
       let reviewedDek = reviewable.dek;
+      const reviewSection = (originalSection: ReviewableDraft["sections"][number], index: number) => this.call({
+        name: `editorial_review_section_${index + 1}`,
+        schema: REVIEW_SEGMENT_SCHEMA as unknown as Record<string, unknown>,
+        validate: validateReviewedDraft,
+        model: this.reviewModel,
+        reasoningEffort: this.reviewReasoningEffort,
+        timeoutMs: this.reviewTimeoutMs,
+        temperature: this.reviewTemperature,
+        maxOutputTokens: Math.min(this.maxOutputTokens, 8_000),
+        instructions: [
+          EDITORIAL_REVIEW_SYSTEM_PROMPT,
+          `Prompt version: ${EDITORIAL_PROMPT_VERSION}.`,
+          `Bạn chỉ hậu kiểm section ${index + 1}/4. Trả đúng một section, không thêm hoặc xóa section.`,
+          "Giữ nguyên cấu trúc Markdown, số hàng/cột bảng, nhãn a)–d), heading Sự kiện và mọi marker R.",
+          index === 0 ? "Có thể làm sạch title và dek theo hard constraints." : "Giữ nguyên title và dek; chỉ làm sạch section được giao.",
+        ].join("\n"),
+        payload: { title: reviewable.title, dek: reviewable.dek, sections: [originalSection] },
+      });
       try {
-        for (let index = 0; index < reviewable.sections.length; index += 1) {
-          const originalSection = reviewable.sections[index];
-          const segment = await this.call({
-            name: `editorial_review_section_${index + 1}`,
-            schema: REVIEW_SEGMENT_SCHEMA as unknown as Record<string, unknown>,
-            validate: validateReviewedDraft,
-            model: this.reviewModel,
-            reasoningEffort: this.reviewReasoningEffort,
-            timeoutMs: this.reviewTimeoutMs,
-            temperature: this.reviewTemperature,
-            maxOutputTokens: Math.min(this.maxOutputTokens, 8_000),
-            instructions: [
-              EDITORIAL_REVIEW_SYSTEM_PROMPT,
-              `Prompt version: ${EDITORIAL_PROMPT_VERSION}.`,
-              `Bạn chỉ hậu kiểm section ${index + 1}/4. Trả đúng một section, không thêm hoặc xóa section.`,
-              "Giữ nguyên cấu trúc Markdown, số hàng/cột bảng, nhãn a)–d), heading Sự kiện và mọi marker R.",
-              index === 0 ? "Có thể làm sạch title và dek theo hard constraints." : "Giữ nguyên title và dek; chỉ làm sạch section được giao.",
-            ].join("\n"),
-            payload: { title: reviewable.title, dek: reviewable.dek, sections: [originalSection] },
-          });
-          reviewResults.push(segment);
+        // The deployed function has a shared deadline for research, writing and review.
+        const parallelReviews = process.env.VERCEL === "1"
+          ? await Promise.allSettled(reviewable.sections.map(reviewSection))
+          : undefined;
+        if (parallelReviews) {
+          for (const result of parallelReviews) {
+            if (result.status === "fulfilled") reviewResults.push(result.value);
+          }
+        }
+        for (const [index, originalSection] of reviewable.sections.entries()) {
+          const parallelReview = parallelReviews?.[index];
+          if (parallelReview?.status === "rejected") throw parallelReview.reason;
+          const segment = parallelReview?.value ?? await reviewSection(originalSection, index);
+          if (!parallelReview) reviewResults.push(segment);
           reviewNotes.push(...segment.value.reviewNotes);
           const candidate = segment.value.sections[0];
           const safeField = (before: string, after: string, label: string, min = 0.6, max = 1.5) => {
